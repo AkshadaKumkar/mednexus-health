@@ -1,0 +1,16 @@
+# dependencies
+node_modules/
+
+# build output
+client/dist/
+
+# runtime data, uploads and secrets (generated locally)
+server/data/
+server/.env
+.env
+.env.local
+
+# logs / OS
+*.log
+.DS_Store
+Thumbs.db

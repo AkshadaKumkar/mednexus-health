@@ -1,0 +1,118 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { Appointment, Hospital, Doctor, Patient, User, Consent, insert, update } from '../db.js';
+import { authenticate, activeConsent, HttpError } from '../auth.js';
+import { audit } from '../audit.js';
+import { notify } from '../events.js';
+
+const r = Router();
+r.use(authenticate);
+
+async function decorate(list) {
+  const hospitals = await Hospital.find({ id: { $in: [...new Set(list.map((a) => a.hospital_id))] } }).lean();
+  const doctors = await Doctor.find({ id: { $in: [...new Set(list.map((a) => a.doctor_id).filter(Boolean))] } }).lean();
+  const docUsers = await User.find({ id: { $in: doctors.map((d) => d.user_id) } }).select('id name').lean();
+  const patients = await Patient.find({ id: { $in: [...new Set(list.map((a) => a.patient_id))] } }).lean();
+  const patUsers = await User.find({ id: { $in: patients.map((p) => p.user_id) } }).select('id name phone').lean();
+  const hMap = new Map(hospitals.map((h) => [h.id, h]));
+  const duMap = new Map(docUsers.map((u) => [u.id, u]));
+  const dMap = new Map(doctors.map((d) => [d.id, d]));
+  const pMap = new Map(patients.map((p) => [p.id, p]));
+  const puMap = new Map(patUsers.map((u) => [u.id, u]));
+  return list.map((a) => {
+    const d = dMap.get(a.doctor_id);
+    const p = pMap.get(a.patient_id);
+    return {
+      ...a,
+      hospital_name: hMap.get(a.hospital_id)?.name ?? null,
+      hospital_city: hMap.get(a.hospital_id)?.city ?? null,
+      doctor_name: d ? duMap.get(d.user_id)?.name ?? null : null,
+      specialization: d?.specialization ?? null,
+      patient_name: p ? puMap.get(p.user_id)?.name ?? null : null,
+      patient_phone: p ? puMap.get(p.user_id)?.phone ?? null : null,
+      health_id: p?.health_id ?? null,
+    };
+  });
+}
+
+r.get('/', async (req, res) => {
+  const u = req.user;
+  if (u.role === 'patient') return res.json(await decorate(await Appointment.find({ patient_id: u.patient.id }).sort({ date: -1, time: -1 }).lean()));
+  if (u.role === 'doctor') return res.json(await decorate(await Appointment.find({ doctor_id: u.doctor.id }).sort({ date: -1, time: 1 }).lean()));
+  if (u.role === 'hospital_admin') {
+    const rows = await Appointment.find({ hospital_id: u.hospital_id }).lean();
+    rows.sort((a, b) => (a.status === 'requested' ? 0 : 1) - (b.status === 'requested' ? 0 : 1) || String(b.date).localeCompare(String(a.date)));
+    return res.json(await decorate(rows));
+  }
+  throw new HttpError(403, 'Not available');
+});
+
+r.post('/', async (req, res) => {
+  if (req.user.role !== 'patient') throw new HttpError(403, 'Only patients can book appointments here');
+  const data = z.object({
+    hospital_id: z.coerce.number().int(),
+    doctor_id: z.coerce.number().int().optional().nullable(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((d) => d >= new Date().toISOString().slice(0, 10), 'Date must be today or later'),
+    time: z.string().regex(/^\d{2}:\d{2}$/),
+    department: z.string().trim().max(80).optional(),
+    reason: z.string().trim().min(3).max(500),
+  }).parse(req.body);
+  if (!(await Hospital.findOne({ id: data.hospital_id, status: 'approved' }))) throw new HttpError(400, 'Invalid hospital');
+  if (data.doctor_id && !(await Doctor.findOne({ id: data.doctor_id, hospital_id: data.hospital_id }))) throw new HttpError(400, 'Doctor does not belong to this hospital');
+  const id = await insert(Appointment, { ...data, patient_id: req.user.patient.id });
+  await audit(req, 'APPOINTMENT_REQUESTED', { entity: 'appointment', entityId: id, patientId: req.user.patient.id, hospitalId: data.hospital_id });
+  const admins = await User.find({ role: 'hospital_admin', hospital_id: data.hospital_id, status: 'active' }).select('id').lean();
+  for (const a of admins)
+    await notify(a.id, { type: 'info', title: 'New appointment request', body: `${req.user.name} · ${data.date} ${data.time} · ${data.reason}`, link: '/hospital/appointments' });
+  res.status(201).json({ id });
+});
+
+r.patch('/:id', async (req, res) => {
+  const u = req.user;
+  const raw = await Appointment.findOne({ id: Number(req.params.id) }).lean();
+  if (!raw) throw new HttpError(404, 'Appointment not found');
+  const [a] = await decorate([raw]);
+  const data = z.object({
+    status: z.enum(['requested', 'confirmed', 'completed', 'cancelled', 'no_show']).optional(),
+    doctor_id: z.coerce.number().int().optional(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  }).parse(req.body);
+
+  if (u.role === 'patient') {
+    if (a.patient_id !== u.patient.id || data.status !== 'cancelled' || Object.keys(data).length !== 1) throw new HttpError(403, 'You can only cancel your appointment');
+  } else if (u.role === 'hospital_admin') {
+    if (a.hospital_id !== u.hospital_id) throw new HttpError(403, 'Not your hospital');
+  } else if (u.role === 'doctor') {
+    if (a.doctor_id !== u.doctor.id || data.doctor_id) throw new HttpError(403, 'Not your appointment');
+  } else throw new HttpError(403, 'Not allowed');
+
+  const doctorId = data.doctor_id ?? a.doctor_id;
+  if (data.doctor_id && !(await Doctor.findOne({ id: data.doctor_id, hospital_id: a.hospital_id }))) throw new HttpError(400, 'Doctor not in this hospital');
+  if (data.status === 'confirmed' && !doctorId) throw new HttpError(400, 'Assign a doctor before confirming');
+  await update(Appointment, a.id, data);
+  await audit(req, 'APPOINTMENT_UPDATED', { entity: 'appointment', entityId: a.id, patientId: a.patient_id, hospitalId: a.hospital_id, details: data });
+
+  const patient = await Patient.findOne({ id: a.patient_id }).select('user_id').lean();
+  if (u.role !== 'patient' && data.status)
+    await notify(patient?.user_id, { type: data.status === 'cancelled' ? 'warning' : 'success', title: `Appointment ${data.status}`, body: `${a.hospital_name} · ${data.date || a.date} ${data.time || a.time}`, link: '/patient/appointments' });
+
+  if (data.status === 'confirmed' && doctorId) {
+    const docUser = await Doctor.findOne({ id: doctorId }).select('user_id hospital_id').lean();
+    await notify(docUser?.user_id, { type: 'info', title: 'Appointment assigned', body: `${a.patient_name} (${a.health_id}) · ${data.date || a.date} ${data.time || a.time}`, link: '/doctor' });
+    // Confirmed appointment auto-raises a consent request so the doctor can prepare; the patient still decides.
+    if (!(await activeConsent(a.patient_id, doctorId)) && !(await Consent.findOne({ patient_id: a.patient_id, doctor_id: doctorId, status: 'pending' }))) {
+      const cid = await insert(Consent, { patient_id: a.patient_id, doctor_id: doctorId, hospital_id: docUser.hospital_id, purpose: `Appointment on ${data.date || a.date}: ${a.reason}`, requested_days: 30 });
+      await notify(patient?.user_id, { type: 'consent', title: 'Access request for your appointment', body: 'Allow your doctor to view your records before the visit?', link: '/patient/consents' });
+      await audit(req, 'CONSENT_REQUESTED', { entity: 'consent', entityId: cid, patientId: a.patient_id, details: { via: 'appointment' } });
+    }
+  }
+  if (u.role === 'patient') {
+    const admins = await User.find({ role: 'hospital_admin', hospital_id: a.hospital_id }).select('id').lean();
+    for (const ad of admins)
+      await notify(ad.id, { type: 'warning', title: 'Appointment cancelled by patient', body: `${a.patient_name} · ${a.date} ${a.time}` });
+  }
+  res.json({ ok: true });
+});
+
+export default r;
