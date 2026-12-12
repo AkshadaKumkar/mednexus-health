@@ -4,6 +4,7 @@ import { Hospital, User, Doctor, Patient, Encounter, Lab, Document, Allergy, Con
 import { HttpError } from '../auth.js';
 import { audit } from '../audit.js';
 import { ageOf, llmEnabled } from '../ai.js';
+import { ratingsFor } from '../recommend.js';
 
 const r = Router();
 
@@ -24,11 +25,15 @@ r.get('/hospitals/:id/doctors', async (req, res) => {
   const doctors = await Doctor.find({ hospital_id: Number(req.params.id) }).lean();
   const users = await User.find({ id: { $in: doctors.map((d) => d.user_id) }, status: 'active' }).select('id name').lean();
   const map = new Map(users.map((u) => [u.id, u.name]));
+  const ratings = await ratingsFor(doctors.map((d) => d.id));
   res.json(
     doctors
       .filter((d) => map.has(d.user_id))
-      .map((d) => ({ id: d.id, name: map.get(d.user_id), specialization: d.specialization, qualification: d.qualification, experience_years: d.experience_years }))
-      .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+      .map((d) => {
+        const r = ratings.get(d.id) || { rating: null, review_count: 0 };
+        return { id: d.id, name: map.get(d.user_id), specialization: d.specialization, qualification: d.qualification, experience_years: d.experience_years, rating: r.rating, review_count: r.review_count };
+      })
+      .sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || String(a.name).localeCompare(String(b.name)))
   );
 });
 
@@ -58,6 +63,7 @@ r.get('/emergency/:token', emergencyLimiter, async (req, res) => {
   ]);
   res.json({
     ...base,
+    photo: p.photo ?? null,
     age: ageOf(p.dob),
     gender: p.gender,
     blood_group: p.blood_group,

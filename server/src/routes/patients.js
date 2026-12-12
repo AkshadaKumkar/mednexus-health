@@ -88,6 +88,13 @@ r.get('/me', requireRole('patient'), async (req, res) => {
 const profileSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   phone: z.string().trim().regex(/^[+\d][\d\s-]{7,15}$/).optional(),
+  photo: z
+    .string()
+    .max(600000)
+    .regex(/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/, 'Photo must be a PNG, JPEG or WebP image')
+    .optional()
+    .nullable()
+    .or(z.literal('').transform(() => null)),
   blood_group: z.enum(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']).optional().nullable(),
   address: str(300), city: str(80), state: str(80),
   height_cm: num, weight_kg: num,
@@ -133,7 +140,7 @@ r.get('/lookup', requireRole('doctor', 'hospital_admin'), async (req, res) => {
   if (!p) throw new HttpError(404, 'No patient found for this Health ID / card');
   const full = await getPatientOr404(p.id);
   await audit(req, 'PATIENT_LOOKUP', { entity: 'patient', entityId: p.id, patientId: p.id });
-  const out = { id: full.id, name: full.name, health_id: full.health_id, age: ageOf(full.dob), gender: full.gender, blood_group: full.blood_group, city: full.city };
+  const out = { id: full.id, name: full.name, health_id: full.health_id, age: ageOf(full.dob), gender: full.gender, blood_group: full.blood_group, city: full.city, photo: full.photo ?? null };
   if (req.user.role === 'doctor') {
     out.consent = (await activeConsent(p.id, req.user.doctor.id)) || null;
     const pending = await Consent.findOne({ patient_id: p.id, doctor_id: req.user.doctor.id, status: 'pending' }).select('id requested_at').lean();

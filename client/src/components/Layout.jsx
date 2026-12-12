@@ -20,6 +20,7 @@ const NAV = {
     { to: '/patient/records', label: 'My Records', icon: FileHeart },
     { to: '/patient/consents', label: 'Consent & Sharing', icon: ShieldCheck },
     { to: '/patient/appointments', label: 'Appointments', icon: CalendarDays },
+    { to: '/patient/care', label: 'Care & Doctors', icon: Stethoscope },
     { to: '/patient/access-log', label: 'Access History', icon: History },
     { to: '/patient/assistant', label: 'AI Assistant', icon: Bot },
     { to: '/patient/profile', label: 'Profile', icon: UserCog },

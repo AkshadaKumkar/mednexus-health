@@ -1,18 +1,41 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { UserCog, RefreshCw, Siren, HeartPulse } from 'lucide-react';
+import { UserCog, RefreshCw, Siren, HeartPulse, Camera, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useFetch } from '../../lib/utils';
-import { PageHeader, PageLoader, Field, Alert } from '../../components/ui';
+import { PageHeader, PageLoader, Field, Alert, Avatar } from '../../components/ui';
 
-const FIELDS = ['name', 'phone', 'blood_group', 'address', 'city', 'state', 'height_cm', 'weight_kg', 'emergency_name', 'emergency_phone', 'emergency_relation', 'organ_donor', 'emergency_public'];
+const FIELDS = ['name', 'phone', 'photo', 'blood_group', 'address', 'city', 'state', 'height_cm', 'weight_kg', 'emergency_name', 'emergency_phone', 'emergency_relation', 'organ_donor', 'emergency_public'];
+
+function toSquareJpeg(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const side = Math.min(img.width, img.height);
+      const c = document.createElement('canvas');
+      c.width = 320;
+      c.height = 320;
+      const g = c.getContext('2d');
+      g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 320, 320);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.78));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Could not read that image'));
+    };
+    img.src = url;
+  });
+}
 
 export default function PatientProfile() {
   const { data, reload } = useFetch('/patients/me');
   const { refresh } = useAuth();
   const [f, setF] = useState(null);
   const [busy, setBusy] = useState(false);
+  const fileRef = useRef(null);
 
   useEffect(() => {
     if (data) setF(Object.fromEntries(FIELDS.map((k) => [k, data[k] ?? ''])));
@@ -21,6 +44,19 @@ export default function PatientProfile() {
   if (!data || !f) return <PageLoader />;
   const bind = (k, extra = {}) => ({ className: 'input', value: f[k] ?? '', onChange: (e) => setF({ ...f, [k]: e.target.value }), ...extra });
   const toggle = (k) => setF({ ...f, [k]: !f[k] });
+
+  const pickPhoto = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return toast.error('Choose an image file');
+    try {
+      const photo = await toSquareJpeg(file);
+      setF((prev) => ({ ...prev, photo }));
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
 
   const save = async (e) => {
     e.preventDefault();
@@ -57,6 +93,29 @@ export default function PatientProfile() {
         actions={<><button type="button" className="btn-secondary" onClick={reissue}><RefreshCw className="h-4 w-4" /> Reissue card</button><button className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></>} />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card space-y-5 p-6 lg:col-span-2">
+          <div className="flex items-center gap-5">
+            {f.photo ? (
+              <img src={f.photo} alt="Profile" className="h-24 w-24 rounded-full object-cover ring-4 ring-sky-100" />
+            ) : (
+              <Avatar name={f.name} className="h-24 w-24 text-2xl" />
+            )}
+            <div>
+              <p className="text-sm font-semibold text-slate-900">Patient photo</p>
+              <p className="mt-0.5 text-xs text-slate-500">Appears on your health card and helps staff confirm your identity.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>
+                  <Camera className="h-4 w-4" /> {f.photo ? 'Change photo' : 'Upload photo'}
+                </button>
+                {f.photo && (
+                  <button type="button" className="btn-ghost btn-sm text-rose-600" onClick={() => setF({ ...f, photo: '' })}>
+                    <Trash2 className="h-4 w-4" /> Remove
+                  </button>
+                )}
+              </div>
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={pickPhoto} />
+              <p className="mt-1.5 text-[11px] text-slate-400">Stored with your record after saving. Large photos are cropped and compressed automatically.</p>
+            </div>
+          </div>
           <h3 className="font-semibold text-slate-900">Personal details</h3>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Full name"><input required {...bind('name')} /></Field>

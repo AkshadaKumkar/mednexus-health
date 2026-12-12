@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Sparkles, RefreshCw, AlertTriangle, ListChecks, Lightbulb, Gauge } from 'lucide-react';
+import { Sparkles, RefreshCw, AlertTriangle, ListChecks, Lightbulb, Gauge, Repeat } from 'lucide-react';
 import clsx from 'clsx';
 import { api } from '../lib/api';
 import { Spinner, Badge } from './ui';
@@ -67,6 +67,22 @@ export default function AISummary({ patientId, compact = false }) {
                   <span><b className="uppercase">{a.type}</b> — {a.message}</span>
                 </div>
               ))}
+            </div>
+          )}
+          {s.repeatedLabs?.length > 0 && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+              <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-amber-700 uppercase">
+                <Repeat className="h-4 w-4" /> Possible repeated tests · last {s.repeatedLabs[0].window_days} days
+              </p>
+              <ul className="mt-1.5 space-y-1 text-sm text-amber-900">
+                {s.repeatedLabs.map((r) => (
+                  <li key={r.test_name}>
+                    <b>{r.test_name}</b> — done {r.count}× (last {r.last_date})
+                    {r.results?.[0] ? <> · latest {r.results[0].value}{r.results[0].unit ? ` ${r.results[0].unit}` : ''}</> : null}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1 text-[11px] text-amber-700/80">Check the existing results before ordering these again — avoids unnecessary duplicate testing.</p>
             </div>
           )}
           {!compact && (

@@ -8,8 +8,9 @@ export const cardUrl = (token) => `${window.location.origin}/scan/${token}`;
 export default function HealthCard({ patient, showActions = true }) {
   const ref = useRef(null);
 
-  const download = () => {
+  const download = async () => {
     const qr = ref.current.querySelector('canvas');
+    const photo = patient.photo ? await loadImage(patient.photo) : null;
     const W = 1012, H = 638;
     const c = document.createElement('canvas');
     c.width = W;
@@ -33,13 +34,28 @@ export default function HealthCard({ patient, showActions = true }) {
     g.fillText('DIGITAL HEALTH CARD', 56, 126);
     g.fillStyle = '#fff';
     g.font = '700 46px Inter, sans-serif';
-    g.fillText(patient.name, 56, 260);
+    const textX = photo ? 176 : 56;
+    if (photo) {
+      g.save();
+      g.beginPath();
+      g.arc(108, 218, 52, 0, Math.PI * 2);
+      g.clip();
+      g.drawImage(photo, 56, 166, 104, 104);
+      g.restore();
+      g.strokeStyle = 'rgba(255,255,255,0.75)';
+      g.lineWidth = 4;
+      g.beginPath();
+      g.arc(108, 218, 54, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.fillStyle = '#fff';
+    g.fillText(patient.name, textX, 260);
     g.font = '600 38px monospace';
-    g.fillText(patient.health_id, 56, 320);
+    g.fillText(patient.health_id, textX, 320);
     g.font = '500 24px Inter, sans-serif';
     g.fillStyle = 'rgba(255,255,255,0.85)';
-    g.fillText(`DOB ${patient.dob || '—'}   ·   ${patient.gender || ''}   ·   Blood ${patient.blood_group || '—'}`, 56, 380);
-    if (patient.emergency_phone) g.fillText(`Emergency: ${patient.emergency_name} ${patient.emergency_phone}`, 56, 420);
+    g.fillText(`DOB ${patient.dob || '—'}   ·   ${patient.gender || ''}   ·   Blood ${patient.blood_group || '—'}`, textX, 380);
+    if (patient.emergency_phone) g.fillText(`Emergency: ${patient.emergency_name} ${patient.emergency_phone}`, textX, 420);
     g.font = '500 20px Inter, sans-serif';
     g.fillText('Scan to request authorised record access · Emergency info for first responders', 56, 580);
     g.fillStyle = '#fff';
@@ -66,7 +82,9 @@ export default function HealthCard({ patient, showActions = true }) {
             <ShieldCheck className="h-7 w-7 text-white/70" />
           </div>
           <div className="mt-auto flex items-end justify-between gap-4">
-            <div className="min-w-0">
+            <div className="flex min-w-0 items-end gap-3">
+              {patient.photo && <img src={patient.photo} alt={`${patient.name} photo`} className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white/70 sm:h-16 sm:w-16" />}
+              <div className="min-w-0">
               <p className="truncate text-xl font-bold sm:text-2xl">{patient.name}</p>
               <p className="font-mono text-base tracking-wider text-teal-100 sm:text-lg">{patient.health_id}</p>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/85">
@@ -75,6 +93,7 @@ export default function HealthCard({ patient, showActions = true }) {
                 <span className="flex items-center gap-1"><Droplet className="h-3 w-3" />{patient.blood_group || '—'}</span>
                 {patient.organ_donor ? <span className="flex items-center gap-1"><HeartPulse className="h-3 w-3" />Organ donor</span> : null}
               </div>
+            </div>
             </div>
             <div className="shrink-0 rounded-xl bg-white p-2 shadow-lg">
               <QRCodeCanvas value={cardUrl(patient.qr_token)} size={240} level="M" style={{ width: 104, height: 104 }} />
@@ -100,4 +119,13 @@ function roundRect(g, x, y, w, h, r) {
   g.arcTo(x, y + h, x, y, r);
   g.arcTo(x, y, x + w, y, r);
   g.closePath();
+}
+
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
 }

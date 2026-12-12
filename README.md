@@ -7,12 +7,14 @@ One QR health card per patient, one consented record across every hospital.
 
 ## Features
 
-- **Digital Health ID + QR card**: Luhn-checked ID (`MNX-XXXX-XXXX-XXXC`). The card can be downloaded or printed and scanned at any hospital.
+- **Digital Health ID + QR card**: Luhn-checked ID (`MNX-XXXX-XXXX-XXXC`) with the patient's photo. The card can be downloaded or printed and scanned at any hospital.
 - **Unified cross-hospital record**: visits, prescriptions, labs, conditions, allergies, immunizations, procedures and documents. Every entry shows provenance (who added it, at which hospital, verified or self-reported).
 - **Patient-controlled consent**: request → approve with a chosen duration → revoke at any time. A 6-digit in-person share code expires after 10 minutes.
 - **Emergency break-glass**: 24-hour access that requires a written reason. It notifies the patient and admins in real time and is flagged in the ledger.
 - **Public emergency card** (opt-in): blood group, allergies, conditions and emergency contact, available to first responders via the QR code.
-- **AI clinical summary and chat copilot**: risk flags and trends. Runs on a local rule engine by default; an optional LLM can be added.
+- **AI clinical summary and chat copilot**: risk flags, trends and detection of repeated tests within the last 90 days. Runs on a local rule engine by default; an optional LLM can be added.
+- **AI doctor recommendation**: maps symptoms or the patient's active conditions to the right specialty and ranks network doctors by verified rating and experience.
+- **Verified doctor reviews**: patients can rate a doctor only after a completed appointment; ratings aggregate on every doctor card and the public hospital directory.
 - **Prescription safety**: checks allergies, drug–drug interactions, renal (CKD) issues and pregnancy before a prescription is saved. Overriding an alert requires a reason.
 - **Encrypted documents**: AES-256-GCM at rest, with a SHA-256 integrity check on every read.
 - **Tamper-evident audit ledger**: hash-chained entries with one-click integrity verification.

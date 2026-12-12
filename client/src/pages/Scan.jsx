@@ -36,7 +36,10 @@ export default function Scan() {
             <div className="card overflow-hidden">
               <div className="bg-gradient-to-r from-rose-600 to-red-500 p-5 text-white">
                 <p className="flex items-center gap-2 text-xs font-bold tracking-widest uppercase"><Activity className="h-4 w-4" /> Medical emergency information</p>
-                <h1 className="mt-2 text-2xl font-extrabold">{data.name}</h1>
+                <h1 className="mt-2 flex items-center gap-3 text-2xl font-extrabold">
+                  {data.photo && <img src={data.photo} alt="" className="h-12 w-12 rounded-full object-cover ring-2 ring-white/60" />}
+                  {data.name}
+                </h1>
                 <p className="flex items-center gap-1.5 font-mono text-rose-100"><Fingerprint className="h-4 w-4" />{data.health_id}</p>
               </div>
               {data.emergencyPublic ? (

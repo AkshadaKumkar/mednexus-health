@@ -45,7 +45,11 @@ export default function PatientChart({ patientId, role, headerActions }) {
       )}
       <div className="card overflow-hidden">
         <div className="flex flex-col gap-4 bg-gradient-to-r from-slate-900 to-slate-800 p-5 text-white md:flex-row md:items-center">
-          <Avatar name={p.name} className="h-14 w-14 text-lg" />
+          {p.photo ? (
+            <img src={p.photo} alt={`${p.name} photo`} className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white/40" />
+          ) : (
+            <Avatar name={p.name} className="h-14 w-14 text-lg" />
+          )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-bold">{p.name}</h2>

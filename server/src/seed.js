@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import mongoose from 'mongoose';
 import {
   User, Hospital, Patient, Doctor, Consent, Encounter, Condition, Allergy, Medication,
-  Immunization, Procedure, Lab, Document, Appointment, Notification,
+  Immunization, Procedure, Lab, Document, Appointment, Review, Notification,
   insert, dropAll, connectDB, UPLOAD_DIR,
 } from './db.js';
 import { config } from './config.js';
@@ -145,6 +145,7 @@ async function seed() {
     ['Haemoglobin', 13.9, 'g/dL', 13, 17, 200, 'rohan'], ['WBC Count', 12800, '/µL', 4000, 11000, 200, 'rohan'],
     ['Troponin I', 0.01, 'ng/mL', 0, 0.04, 95, 'ananya'], ['HbA1c', 7.6, '%', 4, 5.6, 95, 'priya'],
     ['HbA1c', 7.1, '%', 4, 5.6, 60, 'priya'], ['Fasting Blood Sugar', 132, 'mg/dL', 70, 100, 60, 'priya'],
+    ['HbA1c', 7.0, '%', 4, 5.6, 30, 'priya'], ['Fasting Blood Sugar', 128, 'mg/dL', 70, 100, 30, 'priya'],
     ['LDL Cholesterol', 104, 'mg/dL', 0, 100, 12, 'ananya'], ['Serum Creatinine', 1.1, 'mg/dL', 0.7, 1.3, 12, 'ananya'], ['Potassium', 4.6, 'mmol/L', 3.5, 5.1, 12, 'ananya'],
   ];
   for (const [test_name, value, unit, ref_low, ref_high, ago, d] of labs)
@@ -194,7 +195,20 @@ async function seed() {
   await insert(Appointment, { patient_id: P.rahul.id, hospital_id: H.navjeevan, date: day(-10), time: '11:00', department: 'Endocrinology', reason: 'HbA1c review', status: 'requested' });
   await insert(Appointment, { patient_id: P.meera.id, hospital_id: H.lifeline, date: day(-2), time: '16:00', department: 'General Medicine', reason: 'Recurring migraine', status: 'requested' });
   await insert(Appointment, { patient_id: P.vikram.id, hospital_id: H.lifeline, doctor_id: D.ananya.id, date: day(0), time: '12:00', department: 'Cardiology', reason: 'INR and AF review', status: 'confirmed' });
-  await insert(Appointment, { patient_id: P.sneha.id, hospital_id: H.sanjeevani, doctor_id: D.rohan.id, date: day(30), time: '09:30', department: 'Medicine', reason: 'Asthma review', status: 'completed' });
+  const snehaRohanVisit = await insert(Appointment, { patient_id: P.sneha.id, hospital_id: H.sanjeevani, doctor_id: D.rohan.id, date: day(30), time: '09:30', department: 'Medicine', reason: 'Asthma review', status: 'completed' });
+  const rahulAnanyaVisit = await insert(Appointment, { patient_id: P.rahul.id, hospital_id: H.lifeline, doctor_id: D.ananya.id, date: day(75), time: '10:00', department: 'Cardiology', reason: 'Cardiac follow-up', status: 'completed' });
+  const rahulRohanVisit = await insert(Appointment, { patient_id: P.rahul.id, hospital_id: H.sanjeevani, doctor_id: D.rohan.id, date: day(20), time: '11:30', department: 'General Medicine', reason: 'Fever and fatigue', status: 'completed' });
+  const vikramAnanyaVisit = await insert(Appointment, { patient_id: P.vikram.id, hospital_id: H.lifeline, doctor_id: D.ananya.id, date: day(45), time: '09:00', department: 'Cardiology', reason: 'Echocardiography review', status: 'completed' });
+  const meeraSameerVisit = await insert(Appointment, { patient_id: P.meera.id, hospital_id: H.lifeline, doctor_id: D.sameer.id, date: day(15), time: '17:00', department: 'Emergency Medicine', reason: 'Severe migraine', status: 'completed' });
+  const meeraRohanVisit = await insert(Appointment, { patient_id: P.meera.id, hospital_id: H.sanjeevani, doctor_id: D.rohan.id, date: day(90), time: '10:15', department: 'General Medicine', reason: 'Annual health checkup', status: 'completed' });
+
+  // Verified reviews (each tied to a completed appointment)
+  await insert(Review, { patient_id: P.rahul.id, doctor_id: D.ananya.id, hospital_id: H.lifeline, appointment_id: rahulAnanyaVisit, rating: 5, comment: 'Very clear explanation of my angiogram report. Took time to adjust my BP medicines and answered all questions.', created_at: dt(74) });
+  await insert(Review, { patient_id: P.rahul.id, doctor_id: D.rohan.id, hospital_id: H.sanjeevani, appointment_id: rahulRohanVisit, rating: 4, comment: 'Thorough check-up and sensible advice. Waiting time at the hospital was long, but the consultation itself was good.', created_at: dt(19) });
+  await insert(Review, { patient_id: P.sneha.id, doctor_id: D.rohan.id, hospital_id: H.sanjeevani, appointment_id: snehaRohanVisit, rating: 5, comment: 'Explained the asthma action plan in simple Marathi and Hindi. Inhaler technique was corrected patiently.', created_at: dt(29) });
+  await insert(Review, { patient_id: P.vikram.id, doctor_id: D.ananya.id, hospital_id: H.lifeline, appointment_id: vikramAnanyaVisit, rating: 4, comment: 'Reviewed my echo and INR carefully and coordinated with my nephrologist.', created_at: dt(44) });
+  await insert(Review, { patient_id: P.meera.id, doctor_id: D.sameer.id, hospital_id: H.lifeline, appointment_id: meeraSameerVisit, rating: 4, comment: 'Handled my migraine attack quickly and gave clear warning signs to watch for.', created_at: dt(14) });
+  await insert(Review, { patient_id: P.meera.id, doctor_id: D.rohan.id, hospital_id: H.sanjeevani, appointment_id: meeraRohanVisit, rating: 5, comment: 'My annual checkup was thorough and the doctor followed up with lab results personally.', created_at: dt(89) });
 
   // Encrypted sample document
   const pdf = minimalPdf('Lipid Profile Report - Lifeline Diagnostics', [

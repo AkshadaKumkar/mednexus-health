@@ -52,6 +52,7 @@ export const Patient = mongoose.model('Patient', schema({
   user_id: { type: Number, unique: true },
   health_id: { type: String, unique: true },
   qr_token: { type: String, unique: true },
+  photo: String,
   dob: String, gender: String, blood_group: String,
   address: String, city: String, state: String,
   height_cm: Number, weight_kg: Number,
@@ -171,6 +172,17 @@ export const Appointment = mongoose.model('Appointment', schema({
   date: String, time: String,
   department: String, reason: String,
   status: { type: String, default: 'requested' },
+  created_at: { type: String, default: now },
+}));
+
+export const Review = mongoose.model('Review', schema({
+  patient_id: { type: Number, index: true },
+  doctor_id: { type: Number, index: true },
+  hospital_id: Number,
+  appointment_id: { type: Number, unique: true, sparse: true },
+  rating: { type: Number, min: 1, max: 5, required: true },
+  comment: String,
+  verified: { type: Boolean, default: true },
   created_at: { type: String, default: now },
 }));
 

@@ -1,16 +1,18 @@
 import { Link } from 'react-router-dom';
 import {
   QrCode, ShieldCheck, Brain, Building2, FileLock2, Siren, ScrollText, HeartPulse, Stethoscope, UserRound, ArrowRight,
-  CheckCircle2, Network, Bell, FileJson, Pill,
+  CheckCircle2, Network, Bell, FileJson, Pill, Star,
 } from 'lucide-react';
 import Logo from '../components/Logo';
 import { useFetch } from '../lib/utils';
 import { useAuth, HOME } from '../lib/auth';
 
 const FEATURES = [
-  { icon: QrCode, title: 'QR Digital Health Card', text: 'Every patient gets a checksum-verified Health ID and a QR card that resolves to a controlled access workflow — never raw data.' },
+  { icon: QrCode, title: 'QR Digital Health Card', text: 'Every patient gets a photo ID, checksum-verified Health ID and a QR card that resolves to a controlled access workflow — never raw data.' },
   { icon: Building2, title: 'Cross-Hospital Records', text: 'One longitudinal record across every participating hospital, with provenance showing who added what, where.' },
-  { icon: Brain, title: 'AI Clinical Summaries', text: 'Concise history summaries, risk scoring, abnormal-lab detection and a clinical copilot that answers questions about the record.' },
+  { icon: Brain, title: 'AI Clinical Summaries', text: 'Concise history summaries, risk scoring, abnormal-lab and repeated-test detection, plus a clinical copilot that answers questions about the record.' },
+  { icon: Stethoscope, title: 'AI Doctor Recommendation', text: 'Describe symptoms and get the right specialty, ranked by verified patient ratings and experience across the network.' },
+  { icon: Star, title: 'Verified Doctor Reviews', text: 'Only patients with a completed visit can rate a doctor, so every star reflects a real consultation.' },
   { icon: ShieldCheck, title: 'Patient-Controlled Consent', text: 'Doctors request access; patients approve, set duration, or revoke at any time. In-clinic share codes for instant consent.' },
   { icon: Siren, title: 'Emergency Break-Glass', text: 'Time-boxed emergency access with mandatory justification, patient alerts and admin review — plus an opt-in first-responder card.' },
   { icon: Pill, title: 'Prescription Safety', text: 'Real-time allergy cross-reactivity, drug–drug interaction, kidney and pregnancy checks before a prescription is saved.' },

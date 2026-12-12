@@ -83,7 +83,7 @@ function BookModal({ open, onClose, onSaved }) {
         <Field label="Doctor (optional)">
           <select className="input" value={f.doctor_id} onChange={set('doctor_id')} disabled={!f.hospital_id}>
             <option value="">Any available doctor</option>
-            {f.hospital_id && doctors?.map((d) => <option key={d.id} value={d.id}>Dr. {d.name} — {d.specialization}</option>)}
+            {f.hospital_id && doctors?.map((d) => <option key={d.id} value={d.id}>Dr. {d.name} — {d.specialization}{d.rating ? ` (★ ${d.rating})` : ''}</option>)}
           </select>
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">

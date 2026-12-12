@@ -173,6 +173,55 @@ function abnormalLabs(ctx) {
   return [...latestByTest.values()].filter((l) => l.flag && l.flag !== 'normal');
 }
 
+// ---------- Repeated-test detection ----------
+const TEST_ALIASES = [
+  [/^(hba1c|glycated h(a)?emoglobin|glycosylated h(a)?emoglobin)$/i, 'HbA1c'],
+  [/^(cbc|complete blood count|haemogram|hemogram)$/i, 'Complete Blood Count (CBC)'],
+  [/^(lipid profile|lipid panel)$/i, 'Lipid Profile'],
+  [/^(lft|liver function tests?)$/i, 'Liver Function Test'],
+  [/^(kft|rft|kidney function tests?|renal function tests?)$/i, 'Kidney Function Test'],
+  [/^(tft|thyroid profile)$/i, 'Thyroid Profile'],
+  [/^(usg abdomen.*|ultrasound abdomen.*)$/i, 'Ultrasound Abdomen'],
+  [/^(chest x-?ray|x-?ray chest)$/i, 'Chest X-Ray'],
+];
+const baseTestName = (raw) => {
+  const t = String(raw || '').trim().replace(/\s+/g, ' ');
+  const hit = TEST_ALIASES.find(([re]) => re.test(t));
+  return hit ? hit[1] : t;
+};
+const testKey = (raw) => norm(baseTestName(raw)).replace(/[^a-z0-9]/g, '');
+
+export function detectRepeatedTests(ctx, windowDays = 90) {
+  const cutoff = Date.now() - windowDays * 864e5;
+  const groups = new Map();
+  for (const l of ctx?.labs || []) {
+    const ts = l.date ? new Date(l.date).getTime() : NaN;
+    if (!Number.isFinite(ts) || ts < cutoff) continue;
+    const key = testKey(l.test_name);
+    if (!key) continue;
+    const g = groups.get(key) || { test_name: baseTestName(l.test_name), count: 0, dates: [], results: [] };
+    g.count += 1;
+    g.dates.push(l.date);
+    g.results.push({ date: l.date, value: l.value ?? l.value_text, unit: l.unit || '', flag: l.flag || 'normal' });
+    groups.set(key, g);
+  }
+  return [...groups.values()]
+    .filter((g) => g.count >= 2)
+    .map((g) => {
+      g.dates.sort();
+      g.results.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      return {
+        test_name: g.test_name,
+        count: g.count,
+        window_days: windowDays,
+        first_date: g.dates[0],
+        last_date: g.dates[g.dates.length - 1],
+        results: g.results.slice(0, 4),
+      };
+    })
+    .sort((a, b) => b.count - a.count || String(b.last_date).localeCompare(String(a.last_date)));
+}
+
 export function riskAssessment(ctx) {
   const factors = [];
   let score = 0;
@@ -214,6 +263,7 @@ export function localSummary(ctx) {
   const meds = ctx.medications.filter((m) => m.status === 'active');
   const { latest, date: vitalsDate } = latestVitals(ctx);
   const ab = abnormalLabs(ctx);
+  const repeats = detectRepeatedTests(ctx);
   const risk = riskAssessment(ctx);
   const alerts = [
     ...ctx.allergies
@@ -242,6 +292,10 @@ export function localSummary(ctx) {
     );
   if (latest) sentences.push(`Latest vitals (${vitalsDate}): ${vitalsText(latest)}.`);
   if (ab.length) sentences.push(`Abnormal labs: ${list(ab.map((l) => `${l.test_name} ${l.value ?? l.value_text}${l.unit ? ' ' + l.unit : ''} (${l.flag})`))}.`);
+  if (repeats.length)
+    sentences.push(
+      `Repeated testing within the last ${repeats[0].window_days} days: ${list(repeats.map((r) => `${r.test_name} ×${r.count} (last ${r.last_date})`))}.`
+    );
   const surg = ctx.procedures.slice(0, 3);
   if (surg.length) sentences.push(`Past procedures: ${list(surg.map((s) => `${s.name}${s.date ? ` (${s.date.slice(0, 4)})` : ''}`))}.`);
   sentences.push(`Overall clinical risk is assessed as ${risk.level.toUpperCase()} (score ${risk.score}).`);
@@ -255,12 +309,14 @@ export function localSummary(ctx) {
       ...(ctx.allergies.length ? [`Allergies: ${ctx.allergies.map((a) => a.substance).join(', ')}`] : ['NKDA']),
       ...(meds.length ? [`Active meds: ${meds.map((m) => m.name).join(', ')}`] : []),
       `Visits: ${ctx.encounters.length} across ${hospitals.length} hospital(s)`,
+      ...(repeats.length ? [`Repeated tests: ${repeats.map((r) => `${r.test_name} ×${r.count}`).join(', ')} in ${repeats[0].window_days} days`] : []),
       ...(ctx.immunizations.length ? [`Last vaccine: ${ctx.immunizations[0].vaccine} (${ctx.immunizations[0].date || 'n/a'})`] : []),
     ],
     alerts,
     risk,
     vitals: latest ? { ...latest, date: vitalsDate } : null,
     abnormalLabs: ab,
+    repeatedLabs: repeats,
     hospitals,
     recommendations: recommendations(ctx, risk, latest, ab),
   };
@@ -278,6 +334,8 @@ function recommendations(ctx, risk, latest, ab) {
   if (/hypertens/.test(names) && latest && (latest.bp_sys >= 140 || latest.bp_dia >= 90)) recs.push('BP above target — review antihypertensive regimen and adherence.');
   if (/kidney|ckd|renal/.test(names)) recs.push('Monitor serum creatinine / eGFR and adjust renally-cleared drugs.');
   if (ab.length) recs.push(`Repeat/trend abnormal labs: ${ab.map((l) => l.test_name).join(', ')}.`);
+  for (const rep of detectRepeatedTests(ctx))
+    recs.push(`${rep.test_name} was done ${rep.count} times within ${rep.window_days} days (last ${rep.last_date}) — review the existing result before ordering it again.`);
   if (ctx.age >= 60 && !ctx.immunizations.some((i) => /influenza|flu/i.test(i.vaccine) && monthsAgo(i.date) < 12)) recs.push('Annual influenza vaccination recommended (age ≥ 60).');
   if (risk.bmi >= 30) recs.push('Lifestyle and weight-management counselling.');
   if (!recs.length) recs.push('Continue routine preventive care.');
@@ -313,6 +371,7 @@ function compactRecord(ctx) {
     medications: ctx.medications.map((m) => ({ name: m.name, dosage: m.dosage, frequency: m.frequency, status: m.status })),
     encounters: ctx.encounters.slice(0, 8).map((e) => ({ date: e.date, type: e.type, hospital: e.hospital_name, complaint: e.chief_complaint, diagnosis: e.diagnosis, vitals: e.vitals, notes: e.notes })),
     labs: ctx.labs.slice(0, 20).map((l) => ({ test: l.test_name, value: l.value ?? l.value_text, unit: l.unit, flag: l.flag, date: l.date })),
+    repeated_tests: detectRepeatedTests(ctx).map((r) => ({ test: r.test_name, count: r.count, window_days: r.window_days, last_date: r.last_date })),
     procedures: ctx.procedures.map((p) => ({ name: p.name, date: p.date })),
     immunizations: ctx.immunizations.map((i) => ({ vaccine: i.vaccine, date: i.date })),
   });
@@ -394,7 +453,10 @@ function ruleChat(ctx, message, role) {
   }
   if (/lab|test|report|result/.test(m)) {
     const recent = ctx.labs.slice(0, 8);
-    return recent.length ? `Recent lab results:\n${recent.map((l) => `• ${l.test_name}: ${l.value ?? l.value_text} ${l.unit || ''} (${l.flag}) — ${l.date}`).join('\n')}` : 'No lab results recorded.';
+    const note = s.repeatedLabs.length
+      ? `\n\nPossible repeat testing: ${s.repeatedLabs.map((r) => `${r.test_name} ×${r.count} in ${r.window_days} days`).join(', ')}. Consider using the existing result before repeating.`
+      : '';
+    return recent.length ? `Recent lab results:\n${recent.map((l) => `• ${l.test_name}: ${l.value ?? l.value_text} ${l.unit || ''} (${l.flag}) — ${l.date}`).join('\n')}${note}` : 'No lab results recorded.';
   }
   if (/last visit|recent visit|encounter|when.*visit/.test(m)) {
     const e = ctx.encounters[0];

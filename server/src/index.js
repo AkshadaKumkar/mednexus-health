@@ -19,6 +19,8 @@ import appointmentRoutes from './routes/appointments.js';
 import hospitalRoutes from './routes/hospital.js';
 import adminRoutes from './routes/admin.js';
 import miscRoutes from './routes/misc.js';
+import reviewRoutes from './routes/reviews.js';
+import recommendationRoutes from './routes/recommendations.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -38,6 +40,8 @@ app.use('/api/doctor', doctorRoutes);
 app.use('/api/appointments', appointmentRoutes);
 app.use('/api/hospital', hospitalRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/reviews', reviewRoutes);
+app.use('/api/recommendations', recommendationRoutes);
 app.use('/api', miscRoutes);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Endpoint not found' }));
 

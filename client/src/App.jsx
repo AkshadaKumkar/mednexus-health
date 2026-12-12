@@ -18,6 +18,7 @@ const PatientConsents = lazy(() => import('./pages/patient/Consents'));
 const PatientAppointments = lazy(() => import('./pages/patient/Appointments'));
 const PatientAccessLog = lazy(() => import('./pages/patient/AccessLog'));
 const PatientAssistant = lazy(() => import('./pages/patient/Assistant'));
+const PatientCare = lazy(() => import('./pages/patient/Care'));
 const PatientProfile = lazy(() => import('./pages/patient/Profile'));
 
 const DoctorDashboard = lazy(() => import('./pages/doctor/Dashboard'));
@@ -66,6 +67,7 @@ export default function App() {
         <Route path="/patient/appointments" element={<Guard roles={['patient']}><PatientAppointments /></Guard>} />
         <Route path="/patient/access-log" element={<Guard roles={['patient']}><PatientAccessLog /></Guard>} />
         <Route path="/patient/assistant" element={<Guard roles={['patient']}><PatientAssistant /></Guard>} />
+        <Route path="/patient/care" element={<Guard roles={['patient']}><PatientCare /></Guard>} />
         <Route path="/patient/profile" element={<Guard roles={['patient']}><PatientProfile /></Guard>} />
 
         <Route path="/doctor" element={<Guard roles={['doctor']}><DoctorDashboard /></Guard>} />
