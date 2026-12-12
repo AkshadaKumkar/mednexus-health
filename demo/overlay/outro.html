@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8">
+<title>MedNexus Health</title>
+<style>
+  :root { --delta: 0s; --bg: #071722; --fg: #f2f8fb; --dim: #9db6c4; --accent: #22d3ee; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(1000px 650px at 50% 15%, #0b3a4a 0%, transparent 62%),
+      radial-gradient(800px 600px at 85% 90%, #0c4a6e 0%, transparent 60%),
+      var(--bg);
+    color: var(--fg);
+    font-family: 'Nirmala UI', 'Segoe UI', -apple-system, sans-serif;
+  }
+  .stage { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+  .anim { opacity: 0; transform: translateY(20px); }
+  body.playing .anim { animation: rise .9s cubic-bezier(.2,.7,.2,1) forwards; animation-delay: calc(var(--d, 0s) - var(--delta)); }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  .badge { font-size: 19px; letter-spacing: 9px; color: var(--accent); border: 1px solid rgba(34,211,238,.35); border-radius: 999px; padding: 9px 26px; background: rgba(34,211,238,.08); text-transform: uppercase; }
+  h1 { font-size: 92px; font-weight: 700; letter-spacing: 1px; background: linear-gradient(90deg, #e0f7fa, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 30px; color: var(--dim); }
+  .rows { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
+  .row { display: flex; align-items: center; gap: 16px; font-size: 25px; color: #d7e7ee; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px rgba(34,211,238,.8); }
+  .thanks { margin-top: 26px; font-size: 26px; color: var(--dim); letter-spacing: 1px; }
+  #veil { position: fixed; inset: 0; background: var(--bg); z-index: 99; pointer-events: none; opacity: 1; transition: opacity 1s ease 1s; }
+  body.playing #veil { opacity: 0; }
+  .dv-cursor { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="badge anim" style="--d:.4s">MedNexus Health</div>
+    <h1 class="anim" style="--d:.9s">सुरक्षित. संमती-आधारित. पारदर्शक.</h1>
+    <p class="lead anim" style="--d:1.9s">एकच सुरक्षित आरोग्य रेकॉर्ड — सर्व रुग्णालयांसाठी</p>
+    <div class="rows">
+      <div class="row anim" style="--d:3.3s"><span class="dot"></span>रुग्णाच्या संमतीनेच माहिती शेअर होते</div>
+      <div class="row anim" style="--d:3.9s"><span class="dot"></span>पुनरावृत्ती चाचण्यांचा एआय इशारा</div>
+      <div class="row anim" style="--d:4.5s"><span class="dot"></span>प्रत्येक प्रवेशाची टॅम्पर-एव्हिडंट नोंद</div>
+    </div>
+    <p class="thanks anim" style="--d:6.0s">धन्यवाद</p>
+  </div>
+  <div id="veil"></div>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="mr">
+<head>
+<meta charset="utf-8">
+<title>MedNexus Health</title>
+<style>
+  :root { --delta: 0s; --bg: #071722; --fg: #f2f8fb; --dim: #9db6c4; --accent: #22d3ee; --accent2: #38bdf8; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(1000px 620px at 18% 8%, #0b3a4a 0%, transparent 60%),
+      radial-gradient(900px 700px at 88% 92%, #0c4a6e 0%, transparent 58%),
+      var(--bg);
+    color: var(--fg);
+    font-family: 'Nirmala UI', 'Segoe UI', -apple-system, sans-serif;
+  }
+  .stage { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+  .anim { opacity: 0; transform: translateY(22px); }
+  body.playing .anim { animation: rise .9s cubic-bezier(.2,.7,.2,1) forwards; animation-delay: calc(var(--d, 0s) - var(--delta)); }
+  @keyframes rise { to { opacity: 1; transform: none; }  100% { opacity: 1; transform: none; } }
+
+  .badge { font-size: 20px; letter-spacing: 9px; color: var(--accent); border: 1px solid rgba(34,211,238,.35); border-radius: 999px; padding: 10px 28px; background: rgba(34,211,238,.08); text-transform: uppercase; }
+  h1 { font-size: 88px; font-weight: 700; letter-spacing: 1px; text-align: center; line-height: 1.15; }
+  h1 span { background: linear-gradient(90deg, #a5f3fc, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 34px; color: var(--dim); letter-spacing: 1px; }
+  .line { width: 620px; height: 2px; margin: 6px 0; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
+  .cards { display: flex; gap: 22px; margin-top: 10px; }
+  .card { width: 318px; padding: 24px 26px; border-radius: 16px; border: 1px solid rgba(157,182,196,.2); background: rgba(12,32,44,.72); display: flex; flex-direction: column; gap: 8px; }
+  .card b { font-size: 23px; letter-spacing: .4px; }
+  .card span { font-size: 18px; color: var(--dim); }
+  .hint { margin-top: 16px; font-size: 19px; letter-spacing: 1px; color: var(--dim); }
+  #veil { position: fixed; inset: 0; background: var(--bg); z-index: 99; pointer-events: none; opacity: 1; transition: opacity .7s ease .2s; }
+  body.playing #veil { opacity: 0; }
+  .dv-cursor { display: none !important; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="badge anim" style="--d:.3s">MedNexus Health</div>
+    <h1 class="anim" style="--d:.7s">एक रुग्ण. <span>सर्व रुग्णालये.</span><br>संपूर्ण आरोग्य इतिहास.</h1>
+    <p class="lead anim" style="--d:6.5s">संमती-आधारित शेअरिंग · एआय समरी · टॅम्पर-एव्हिडंट ऑडिट</p>
+    <div class="line anim" style="--d:7.3s"></div>
+    <div class="cards">
+      <div class="card anim" style="--d:6.9s"><b>QR Health Card</b><span>फोटोसह डिजिटल ओळख</span></div>
+      <div class="card anim" style="--d:8.4s"><b>AI Clinical Summary</b><span>जोखीम आणि पुनरावृत्ती चाचण्या</span></div>
+      <div class="card anim" style="--d:9.9s"><b>Consent & Audit</b><span>रुग्णाच्या परवानगीनेच प्रवेश</span></div>
+    </div>
+    <p class="hint anim" style="--d:11.4s">रुग्ण, डॉक्टर आणि रुग्णालये — एकाच सुरक्षित नेटवर्कमध्ये</p>
+  </div>
+  <div id="veil"></div>
+</body>
+</html>

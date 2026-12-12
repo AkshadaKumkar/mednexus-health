@@ -5,6 +5,12 @@ One QR health card per patient, one consented record across every hospital.
 
 **Data store: MongoDB** (Mongoose). Atlas/local Mongo holds all records; encrypted document files and the auto-generated JWT/data keys stay on this machine under `server/data/`.
 
+## Demo
+
+[Watch the demo video — Marathi walkthrough, 2 min 41 s](demo/mednexus-demo.mp4)
+
+[![MedNexus patient dashboard](demo/preview.png)](demo/mednexus-demo.mp4)
+
 ## Features
 
 - **Digital Health ID + QR card**: Luhn-checked ID (`MNX-XXXX-XXXX-XXXC`) with the patient's photo. The card can be downloaded or printed and scanned at any hospital.
