@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Hospital, User, Patient, Encounter, Document, Consent, AuditLog, update } from '../db.js';
+import { Hospital, User, Patient, Laboratory, Encounter, Document, Consent, AuditLog, TestRequest, update } from '../db.js';
 import { authenticate, requireRole, HttpError } from '../auth.js';
 import { audit, verifyChain } from '../audit.js';
 import { notify, onlineCount } from '../events.js';
@@ -21,9 +21,11 @@ const startOfMonthsAgo = (n) => {
 r.get('/dashboard', async (_req, res) => {
   const now = new Date().toISOString();
   const start11 = startOfMonthsAgo(11);
-  const [hospitals, pendingHospitals, doctors, patients, encounters, documents, activeConsents, emergencyAccesses, auditEntries, registrations, crossHospitalRaw, consentMix, recentEmergencyRaw] = await Promise.all([
+  const [hospitals, pendingHospitals, labs, pendingLabs, doctors, patients, encounters, documents, activeConsents, emergencyAccesses, auditEntries, registrations, crossHospitalRaw, consentMix, recentEmergencyRaw] = await Promise.all([
     Hospital.countDocuments({ status: 'approved' }),
     Hospital.countDocuments({ status: 'pending' }),
+    Laboratory.countDocuments({ status: { $in: ['active', 'approved'] } }),
+    Laboratory.countDocuments({ status: 'pending' }),
     User.countDocuments({ role: 'doctor', status: 'active' }),
     Patient.countDocuments(),
     Encounter.countDocuments(),
@@ -78,7 +80,7 @@ r.get('/dashboard', async (_req, res) => {
 
   res.json({
     stats: {
-      hospitals, pendingHospitals, doctors, patients, encounters, documents,
+      hospitals, pendingHospitals, labs, pendingLabs, doctors, patients, encounters, documents,
       activeConsents, emergencyAccesses, auditEntries, online: onlineCount(),
     },
     ai: llmEnabled() ? 'LLM-enhanced' : 'Local clinical engine',
@@ -129,17 +131,58 @@ r.patch('/hospitals/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
+r.get('/labs', async (_req, res) => {
+  const labs = await Laboratory.find().lean();
+  const [admins, testCounts, pendingCounts] = await Promise.all([
+    User.find({ role: 'lab' }).select('id name email lab_id status').lean(),
+    TestRequest.aggregate([{ $group: { _id: '$lab_id', n: { $sum: 1 } } }]),
+    TestRequest.aggregate([{ $match: { status: 'pending' } }, { $group: { _id: '$lab_id', n: { $sum: 1 } } }]),
+  ]);
+  const adminMap = new Map();
+  for (const a of admins) if (!adminMap.has(a.lab_id)) adminMap.set(a.lab_id, a);
+  const reqMap = new Map(testCounts.map((x) => [x._id, x.n]));
+  const pendMap = new Map(pendingCounts.map((x) => [x._id, x.n]));
+  const rows = labs.map((l) => ({
+    ...l,
+    admin_name: adminMap.get(l.id)?.name ?? null,
+    admin_email: adminMap.get(l.id)?.email ?? null,
+    admin_status: adminMap.get(l.id)?.status ?? null,
+    requests: reqMap.get(l.id) ?? 0,
+    pending_requests: pendMap.get(l.id) ?? 0,
+  }));
+  rows.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || String(b.created_at).localeCompare(String(a.created_at)));
+  res.json(rows);
+});
+
+r.patch('/labs/:id', async (req, res) => {
+  const { status } = z.object({ status: z.enum(['approved', 'rejected', 'suspended']) }).parse(req.body);
+  const lab = await Laboratory.findOne({ id: Number(req.params.id) }).lean();
+  if (!lab) throw new HttpError(404, 'Lab not found');
+  await update(Laboratory, lab.id, { status });
+  const userStatus = status === 'approved' ? 'active' : 'suspended';
+  await User.updateMany({ lab_id: lab.id, role: 'lab' }, { $set: { status: userStatus } });
+  await audit(req, `LAB_${status.toUpperCase()}`, { entity: 'lab', entityId: lab.id, details: { name: lab.name } });
+  const admins = await User.find({ lab_id: lab.id, role: 'lab' }).select('id').lean();
+  for (const u of admins)
+    await notify(u.id, { type: status === 'approved' ? 'success' : 'warning', title: `Lab ${status}`, body: `${lab.name} has been ${status} on the MedNexus network.` });
+  res.json({ ok: true });
+});
+
 r.get('/users', async (req, res) => {
-  const role = z.enum(['patient', 'doctor', 'hospital_admin', 'super_admin']).optional().parse(req.query.role || undefined);
+  const role = z.enum(['patient', 'doctor', 'hospital_admin', 'lab', 'super_admin']).optional().parse(req.query.role || undefined);
   const users = await User.find(role ? { role } : {}).sort({ created_at: -1 }).limit(1000).lean();
   const hospitals = await Hospital.find({ id: { $in: [...new Set(users.map((u) => u.hospital_id).filter(Boolean))] } }).select('id name').lean();
+  const labs = await Laboratory.find({ id: { $in: [...new Set(users.map((u) => u.lab_id).filter(Boolean))] } }).select('id name code').lean();
   const patients = await Patient.find({ user_id: { $in: users.filter((u) => u.role === 'patient').map((u) => u.id) } }).select('user_id health_id').lean();
   const hMap = new Map(hospitals.map((h) => [h.id, h.name]));
+  const lMap = new Map(labs.map((l) => [l.id, l]));
   const pMap = new Map(patients.map((p) => [p.user_id, p.health_id]));
   res.json(users.map((u) => ({
     id: u.id, role: u.role, name: u.name, email: u.email, phone: u.phone, status: u.status,
     created_at: u.created_at, last_login: u.last_login,
     hospital_name: hMap.get(u.hospital_id) ?? null,
+    lab_name: lMap.get(u.lab_id)?.name ?? null,
+    lab_code: lMap.get(u.lab_id)?.code ?? null,
     health_id: pMap.get(u.id) ?? null,
   })));
 });

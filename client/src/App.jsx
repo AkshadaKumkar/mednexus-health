@@ -32,11 +32,19 @@ const HospitalDashboard = lazy(() => import('./pages/hospital/Dashboard'));
 const HospitalDoctors = lazy(() => import('./pages/hospital/Doctors'));
 const HospitalPatients = lazy(() => import('./pages/hospital/Patients'));
 const HospitalAppointments = lazy(() => import('./pages/hospital/Appointments'));
+const HospitalScan = lazy(() => import('./pages/hospital/ScanAssign'));
+const HospitalSettings = lazy(() => import('./pages/hospital/Settings'));
 const AuditLog = lazy(() => import('./pages/shared/AuditLog'));
 
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
 const AdminHospitals = lazy(() => import('./pages/admin/Hospitals'));
+const AdminLabs = lazy(() => import('./pages/admin/Labs'));
 const AdminUsers = lazy(() => import('./pages/admin/Users'));
+
+const LabDashboard = lazy(() => import('./pages/lab/Dashboard'));
+const LabScan = lazy(() => import('./pages/lab/Scan'));
+const LabUpload = lazy(() => import('./pages/lab/Upload'));
+const LabReports = lazy(() => import('./pages/lab/Reports'));
 
 function Guard({ roles, children }) {
   const { user, loading } = useAuth();
@@ -78,13 +86,21 @@ export default function App() {
         <Route path="/doctor/consents" element={<Guard roles={['doctor']}><DoctorConsents /></Guard>} />
 
         <Route path="/hospital" element={<Guard roles={['hospital_admin']}><HospitalDashboard /></Guard>} />
+        <Route path="/hospital/scan" element={<Guard roles={['hospital_admin']}><HospitalScan /></Guard>} />
         <Route path="/hospital/doctors" element={<Guard roles={['hospital_admin']}><HospitalDoctors /></Guard>} />
         <Route path="/hospital/patients" element={<Guard roles={['hospital_admin']}><HospitalPatients /></Guard>} />
         <Route path="/hospital/appointments" element={<Guard roles={['hospital_admin']}><HospitalAppointments /></Guard>} />
+        <Route path="/hospital/settings" element={<Guard roles={['hospital_admin']}><HospitalSettings /></Guard>} />
         <Route path="/hospital/audit" element={<Guard roles={['hospital_admin']}><AuditLog scope="hospital" /></Guard>} />
+
+        <Route path="/lab" element={<Guard roles={['lab']}><LabDashboard /></Guard>} />
+        <Route path="/lab/scan" element={<Guard roles={['lab']}><LabScan /></Guard>} />
+        <Route path="/lab/upload" element={<Guard roles={['lab']}><LabUpload /></Guard>} />
+        <Route path="/lab/reports" element={<Guard roles={['lab']}><LabReports /></Guard>} />
 
         <Route path="/admin" element={<Guard roles={['super_admin']}><AdminDashboard /></Guard>} />
         <Route path="/admin/hospitals" element={<Guard roles={['super_admin']}><AdminHospitals /></Guard>} />
+        <Route path="/admin/labs" element={<Guard roles={['super_admin']}><AdminLabs /></Guard>} />
         <Route path="/admin/users" element={<Guard roles={['super_admin']}><AdminUsers /></Guard>} />
         <Route path="/admin/audit" element={<Guard roles={['super_admin']}><AuditLog scope="admin" /></Guard>} />
       </Route>

@@ -5,6 +5,7 @@ import { useFetch, fmtDate, timeAgo } from '../../lib/utils';
 import { PageHeader, Stat, Badge, StatusBadge, Alert, Empty, PageLoader } from '../../components/ui';
 import AISummary from '../../components/AISummary';
 import HealthCard from '../../components/HealthCard';
+import VisitCalendar from '../../components/VisitCalendar';
 
 export default function PatientDashboard() {
   const { user } = useAuth();
@@ -40,6 +41,10 @@ export default function PatientDashboard() {
         <Stat label="Active medications" value={activeMeds.length} icon={Pill} tone="violet" />
         <Stat label="Doctors with access" value={active.length} icon={ShieldCheck} tone="teal" hint="You control who sees your record" />
         <Stat label="Upcoming appointments" value={upcoming.length} icon={CalendarDays} tone="amber" hint={upcoming[0] ? `${fmtDate(upcoming[0].date)} · ${upcoming[0].time}` : undefined} />
+      </div>
+
+      <div className="card p-5">
+        <VisitCalendar encounters={rec.encounters} title="My clinic visits" subtitle="How many times you visited a hospital or clinic — click a highlighted day for details." />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">

@@ -1,11 +1,10 @@
 import { Router } from 'express';
-import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
 import { z } from 'zod';
 import {
   Patient, User, Doctor, Condition, Allergy, Medication, Immunization, Procedure, Lab,
-  Encounter, Document, AuditLog, Hospital, Consent, insert, update,
+  Encounter, Document, AuditLog, Hospital, Consent, TestRequest, insert, update,
 } from '../db.js';
 import { authenticate, requireRole, assertClinicalAccess, getPatientOr404, activeConsent, HttpError } from '../auth.js';
 import { audit } from '../audit.js';
@@ -13,8 +12,8 @@ import { notify } from '../events.js';
 import { buildContext, summarize, chat, checkDrug, ageOf } from '../ai.js';
 import { patientBundle } from '../fhir.js';
 import { encrypt, decrypt, sha256, randomToken, isValidHealthId } from '../crypto.js';
-import { UPLOAD_DIR } from '../db.js';
-import { loadUsers, loadHospitals, encountersWithNames, documentsWithNames } from '../store.js';
+import { writeEncryptedBlob, readEncryptedBlob } from '../files.js';
+import { loadUsers, loadHospitals, loadDoctors, loadLabs, encountersWithNames, documentsWithNames } from '../store.js';
 
 const r = Router();
 r.use(authenticate);
@@ -126,8 +125,8 @@ r.post('/me/regenerate-qr', requireRole('patient'), async (req, res) => {
   res.json({ qr_token: token });
 });
 
-// ---------- Lookup by Health ID / QR (doctor & hospital desk) ----------
-r.get('/lookup', requireRole('doctor', 'hospital_admin'), async (req, res) => {
+// ---------- Lookup by Health ID / QR (doctor, hospital desk & diagnostic lab) ----------
+r.get('/lookup', requireRole('doctor', 'hospital_admin', 'lab'), async (req, res) => {
   const q = String(req.query.q || '').trim();
   if (!q) throw new HttpError(400, 'Enter a Health ID or scan a QR code');
   const tokenMatch = q.match(/\/scan\/([A-Za-z0-9_-]+)/);
@@ -145,6 +144,10 @@ r.get('/lookup', requireRole('doctor', 'hospital_admin'), async (req, res) => {
     out.consent = (await activeConsent(p.id, req.user.doctor.id)) || null;
     const pending = await Consent.findOne({ patient_id: p.id, doctor_id: req.user.doctor.id, status: 'pending' }).select('id requested_at').lean();
     out.pending = pending || null;
+  } else if (req.user.role === 'lab') {
+    // Labs only need identity to attach a report — no clinical history, no contact details.
+    const mine = await Document.countDocuments({ patient_id: p.id, lab_id: req.user.lab_id }).catch(() => 0);
+    out.lab_reports = mine;
   } else {
     out.phone = full.phone;
     out.email = full.email;
@@ -158,7 +161,7 @@ r.get('/:id/record', async (req, res) => {
   const access = await assertClinicalAccess(req, pid);
   const p = await getPatientOr404(pid);
   await logView(req, pid, access.mode);
-  const [conditions, allergies, medications, immunizations, procedures, labs, encounters, documents] = await Promise.all([
+  const [conditions, allergies, medications, immunizations, procedures, labs, encounters, documents, testRequests] = await Promise.all([
     itemsWithMeta('conditions', pid),
     itemsWithMeta('allergies', pid),
     itemsWithMeta('medications', pid),
@@ -167,11 +170,20 @@ r.get('/:id/record', async (req, res) => {
     itemsWithMeta('labs', pid),
     encountersWithNames(await Encounter.find({ patient_id: pid }).sort({ date: -1, id: -1 }).lean()),
     documentsWithNames(await Document.find({ patient_id: pid }).sort({ created_at: -1 }).lean()),
+    TestRequest.find({ patient_id: pid }).sort({ id: -1 }).limit(50).lean(),
   ]);
+  const requestDoctors = await loadDoctors([...new Set(testRequests.map((t) => t.doctor_id).filter(Boolean))]);
+  const requestLabs = await loadLabs([...new Set(testRequests.map((t) => t.lab_id).filter(Boolean))]);
   res.json({
     access: { mode: access.mode, expires_at: access.consent?.expires_at ?? null },
     patient: { ...p, age: ageOf(p.dob), share_code: undefined, share_code_expires: undefined, qr_token: req.user.role === 'patient' ? p.qr_token : undefined },
     conditions, allergies, medications, immunizations, procedures, labs, encounters, documents,
+    test_requests: testRequests.map((t) => ({
+      ...t,
+      doctor_name: requestDoctors.get(t.doctor_id)?.name ?? null,
+      doctor_specialization: requestDoctors.get(t.doctor_id)?.specialization ?? null,
+      lab_name: requestLabs.get(t.lab_id)?.name ?? null,
+    })),
   });
 });
 
@@ -333,7 +345,7 @@ r.post('/:id/documents', upload.single('file'), async (req, res) => {
   }).parse(req.body);
   const { data, iv, tag } = encrypt(req.file.buffer);
   const storageName = `${Date.now()}-${randomToken(9)}.enc`;
-  fs.writeFileSync(path.join(UPLOAD_DIR, storageName), data);
+  await writeEncryptedBlob(storageName, data);
   const isDoctor = req.user.role === 'doctor';
   const id = await insert(Document, {
     ...meta, patient_id: pid, uploaded_by: req.user.id, hospital_id: req.user.hospital_id ?? null,
@@ -352,8 +364,14 @@ documentsRouter.use(authenticate);
 documentsRouter.get('/:docId', async (req, res) => {
   const d = await Document.findOne({ id: Number(req.params.docId) }).lean();
   if (!d) throw new HttpError(404, 'Document not found');
-  const access = await assertClinicalAccess(req, d.patient_id);
-  const buf = decrypt(fs.readFileSync(path.join(UPLOAD_DIR, d.storage_name)), d.iv, d.tag);
+  let access;
+  if (req.user.role === 'lab') {
+    if (d.lab_id !== req.user.lab_id || d.uploaded_by !== req.user.id) throw new HttpError(403, 'Labs can only open reports they uploaded');
+    access = { mode: 'lab_upload' };
+  } else {
+    access = await assertClinicalAccess(req, d.patient_id);
+  }
+  const buf = decrypt(await readEncryptedBlob(d.storage_name), d.iv, d.tag);
   if (sha256(buf) !== d.sha256) throw new HttpError(500, 'Document integrity check failed');
   await audit(req, 'DOCUMENT_VIEWED', { entity: 'document', entityId: d.id, patientId: d.patient_id, emergency: access.mode === 'emergency' });
   res.setHeader('Content-Type', d.mime);

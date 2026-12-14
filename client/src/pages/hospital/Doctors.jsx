@@ -5,6 +5,12 @@ import { api } from '../../lib/api';
 import { useFetch, fmtDate, timeAgo } from '../../lib/utils';
 import { PageHeader, PageLoader, Table, StatusBadge, Avatar, Modal, Field, Alert } from '../../components/ui';
 
+const DUTY = {
+    available: { label: 'Available', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+    on_duty: { label: 'On duty', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    off_duty: { label: 'Off duty', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+  };
+
 export default function HospitalDoctors() {
   const { data, reload } = useFetch('/hospital/doctors');
   const [open, setOpen] = useState(false);
@@ -15,6 +21,15 @@ export default function HospitalDoctors() {
     try {
       await api.patch(`/hospital/doctors/${d.user_id}`, { status });
       toast.success(`Dr. ${d.name} ${status}`);
+      reload();
+    } catch (e) {
+      toast.error(e.message);
+    }
+  };
+  const setDuty = async (d, duty_status) => {
+    try {
+      await api.patch(`/hospital/doctors/${d.user_id}`, { duty_status });
+      toast.success(`Dr. ${d.name} marked ${DUTY[duty_status].label.toLowerCase()}`);
       reload();
     } catch (e) {
       toast.error(e.message);
@@ -34,6 +49,15 @@ export default function HospitalDoctors() {
             { key: 'specialization', label: 'Specialization', render: (d) => <div><p>{d.specialization}</p><p className="text-xs text-slate-500">{d.qualification} · {d.experience_years} yrs</p></div> },
             { key: 'license_no', label: 'License', render: (d) => <span className="font-mono text-xs">{d.license_no}</span> },
             { key: 'encounters', label: 'Visits' },
+            {
+              key: 'duty_status', label: 'Duty', render: (d) => (
+                d.status === 'active' ? (
+                  <select value={d.duty_status || 'available'} onChange={(e) => setDuty(d, e.target.value)} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${(DUTY[d.duty_status] || DUTY.available).cls}`}>
+                    {Object.entries(DUTY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                  </select>
+                ) : <span className="text-xs text-slate-400">—</span>
+              ),
+            },
             { key: 'last_login', label: 'Last active', render: (d) => (d.last_login ? timeAgo(d.last_login) : `Joined ${fmtDate(d.created_at)}`) },
             { key: 'status', label: 'Status', render: (d) => <StatusBadge status={d.status} /> },
             {

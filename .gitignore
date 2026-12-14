@@ -12,5 +12,6 @@ server/.env
 
 # logs / OS
 *.log
+screenshots-newreq/
 .DS_Store
 Thumbs.db

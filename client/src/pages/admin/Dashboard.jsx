@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, BarChart, Bar } from 'recharts';
-import { LayoutDashboard, Building2, Stethoscope, Users, ClipboardList, FileLock2, KeyRound, Siren, ScrollText, Radio, Cpu } from 'lucide-react';
+import { LayoutDashboard, Building2, Stethoscope, Users, ClipboardList, FileLock2, KeyRound, Siren, ScrollText, Radio, Cpu, FlaskConical } from 'lucide-react';
 import { useFetch, fmtDateTime } from '../../lib/utils';
 import { PageHeader, PageLoader, Stat, Empty, Badge, Alert } from '../../components/ui';
 import { COLORS } from '../hospital/Dashboard';
@@ -18,8 +18,14 @@ export default function AdminDashboard() {
           <Link to="/admin/hospitals" className="font-semibold underline">Review registrations →</Link>
         </Alert>
       )}
+      {s.pendingLabs > 0 && (
+        <Alert tone="blue" icon={FlaskConical} title={`${s.pendingLabs} laborator${s.pendingLabs > 1 ? 'ies' : 'y'} awaiting approval`}>
+          <Link to="/admin/labs" className="font-semibold underline">Review laboratories →</Link>
+        </Alert>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Approved hospitals" value={s.hospitals} icon={Building2} tone="sky" />
+        <Stat label="Partner laboratories" value={s.labs} icon={FlaskConical} tone="teal" />
         <Stat label="Active doctors" value={s.doctors} icon={Stethoscope} tone="teal" />
         <Stat label="Patients (Health IDs)" value={s.patients} icon={Users} tone="violet" />
         <Stat label="Clinical encounters" value={s.encounters} icon={ClipboardList} tone="slate" />

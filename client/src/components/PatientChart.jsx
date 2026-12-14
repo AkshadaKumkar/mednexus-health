@@ -5,11 +5,13 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import {
   LayoutDashboard, Stethoscope, Pill, AlertTriangle, FlaskConical, Syringe, FileText, Plus, Eye, BadgeCheck, Upload,
   Droplet, Phone, MapPin, Fingerprint, Clock, Building2, Trash2, CircleSlash, CheckCircle2, Download, ShieldAlert, Activity,
+  ClipboardList, Scale, Send, FileCheck2,
 } from 'lucide-react';
 import { api, openBlob } from '../lib/api';
 import { useFetch, fmtDate, fileSize, titleCase } from '../lib/utils';
 import { PageLoader, Tabs, Badge, StatusBadge, Empty, Modal, Field, Avatar, Alert } from './ui';
 import AISummary from './AISummary';
+import VisitCalendar from './VisitCalendar';
 import { AddItemModal } from './RecordForms';
 
 export default function PatientChart({ patientId, role, headerActions }) {
@@ -29,6 +31,7 @@ export default function PatientChart({ patientId, role, headerActions }) {
     { id: 'meds', label: 'Medications', icon: Pill, count: activeMeds.length },
     { id: 'problems', label: 'Conditions & Allergies', icon: AlertTriangle, count: rec.conditions.length + rec.allergies.length },
     { id: 'labs', label: 'Lab Results', icon: FlaskConical, count: rec.labs.length },
+    { id: 'tests', label: 'Test Requests', icon: ClipboardList, count: (rec.test_requests || []).filter((t) => t.status !== 'completed').length },
     { id: 'history', label: 'Vaccines & Procedures', icon: Syringe },
     { id: 'docs', label: 'Documents', icon: FileText, count: rec.documents.length },
   ];
@@ -60,6 +63,7 @@ export default function PatientChart({ patientId, role, headerActions }) {
               <span>{p.age} yrs · {p.gender}</span>
               <span className="flex items-center gap-1"><Droplet className="h-4 w-4 text-rose-400" />{p.blood_group || '—'}</span>
               {p.city && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{p.city}</span>}
+              {p.weight_kg && <span className="flex items-center gap-1"><Scale className="h-4 w-4" />{p.weight_kg} kg</span>}
               {p.emergency_phone && <span className="flex items-center gap-1"><Phone className="h-4 w-4" />{p.emergency_name} ({p.emergency_relation}) {p.emergency_phone}</span>}
             </div>
           </div>
@@ -110,6 +114,7 @@ export default function PatientChart({ patientId, role, headerActions }) {
             </div>
           )}
           {tab === 'labs' && <Labs labs={rec.labs} action={isDoctor && addBtn('labs', 'Add result')} patientId={patientId} role={role} reload={reload} />}
+          {tab === 'tests' && <Tests rec={rec} patientId={patientId} isDoctor={isDoctor} reload={reload} />}
           {tab === 'history' && (
             <div className="space-y-8">
               <Section title="Immunizations" action={addBtn('immunizations', 'Add vaccine')}>
@@ -201,7 +206,7 @@ function ItemTable({ rows, cols, type, patientId, role, reload, doctorActions })
 
 function Overview({ rec, patientId }) {
   const series = useMemo(
-    () => rec.encounters.filter((e) => e.vitals?.bp_sys).slice().reverse().map((e) => ({ date: e.date.slice(5), systolic: e.vitals.bp_sys, diastolic: e.vitals.bp_dia, glucose: e.vitals.glucose, pulse: e.vitals.pulse })),
+    () => rec.encounters.filter((e) => e.vitals?.bp_sys).slice().reverse().map((e) => ({ date: e.date.slice(5), systolic: e.vitals.bp_sys, diastolic: e.vitals.bp_dia, glucose: e.vitals.glucose, pulse: e.vitals.pulse, weight: e.vitals.weight })),
     [rec]
   );
   const activeConds = rec.conditions.filter((c) => c.status === 'active');
@@ -210,6 +215,9 @@ function Overview({ rec, patientId }) {
   return (
     <div className="space-y-5">
       <AISummary patientId={patientId} />
+      <div className="rounded-xl border border-slate-200 p-4">
+        <VisitCalendar encounters={rec.encounters} title="Clinic visits" subtitle="Days this patient visited a hospital or clinic — click a highlighted day for details." />
+      </div>
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="rounded-xl border border-slate-200 p-4 lg:col-span-2">
           <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800"><Activity className="h-4 w-4 text-sky-600" /> Vitals trend</p>
@@ -228,6 +236,20 @@ function Overview({ rec, patientId }) {
               </LineChart>
             </ResponsiveContainer>
           ) : <Empty title="No vitals recorded" />}
+          {series.some((s) => s.weight) && (
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-800"><Scale className="h-4 w-4 text-teal-600" /> Weight trend</p>
+              <ResponsiveContainer width="100%" height={160}>
+                <LineChart data={series.filter((s) => s.weight)} margin={{ left: -20, right: 10 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="date" fontSize={11} />
+                  <YAxis fontSize={11} domain={['auto', 'auto']} unit=" kg" />
+                  <Tooltip />
+                  <Line type="monotone" dataKey="weight" stroke="#0d9488" strokeWidth={2.5} dot={{ r: 4 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </div>
         <div className="space-y-3">
           <MiniList title="Active conditions" items={activeConds.map((c) => c.name)} tone="violet" />
@@ -328,6 +350,76 @@ function Labs({ labs, action, patientId, role, reload }) {
   );
 }
 
+const LAB_SERVICES = ['Blood Test', 'Urine Test', 'Sonography', 'X-Ray'];
+
+function Tests({ rec, patientId, isDoctor, reload }) {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ test_type: LAB_SERVICES[0], prescription_text: '' });
+  const [busy, setBusy] = useState(false);
+  const rows = rec.test_requests || [];
+  const docs = rec.documents || [];
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api.post('/doctor/test-requests', { patient_id: patientId, ...f });
+      toast.success('Test ordered — nearby labs have been notified');
+      setOpen(false);
+      setF({ test_type: LAB_SERVICES[0], prescription_text: '' });
+      reload();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-500">Tests ordered by doctors. Any network lab offering the service can view the request after scanning the patient's card.</p>
+        {isDoctor && <button className="btn-primary btn-sm" onClick={() => setOpen(true)}><Send className="h-3.5 w-3.5" /> Order test</button>}
+      </div>
+      {rows.length === 0 ? <Empty title="No test requests" text="Tests ordered for this patient will appear here." icon={ClipboardList} /> : rows.map((t) => {
+        const report = docs.find((d) => d.id === t.report_document_id);
+        return (
+          <div key={t.id} className="rounded-xl border border-slate-200 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-slate-900">{t.test_type}</span>
+                <StatusBadge status={t.status} />
+              </div>
+              <span className="text-xs text-slate-500">{fmtDate(t.created_at)}</span>
+            </div>
+            <p className="mt-2 text-sm text-slate-700">{t.prescription_text}</p>
+            <p className="mt-2 text-xs text-slate-500">
+              Ordered by {t.doctor_name ? `Dr. ${t.doctor_name}` : 'a doctor'}{t.doctor_specialization ? ` · ${t.doctor_specialization}` : ''}
+              {t.lab_name ? ` · ${t.lab_name}` : ''}
+            </p>
+            {report && (
+              <button className="btn-ghost btn-sm mt-2 text-sky-700" onClick={() => openBlob(`/documents/${report.id}`, report.filename).catch((e) => toast.error(e.message))}>
+                <FileCheck2 className="h-3.5 w-3.5" /> View report — {report.title}
+              </button>
+            )}
+          </div>
+        );
+      })}
+      <Modal open={open} onClose={() => setOpen(false)} title="Order a lab test">
+        <form onSubmit={submit} className="space-y-4">
+          <Field label="Test type">
+            <select className="input" value={f.test_type} onChange={(e) => setF({ ...f, test_type: e.target.value })}>
+              {LAB_SERVICES.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          </Field>
+          <Field label="Prescription / instructions" hint="Visible to the lab and the patient.">
+            <textarea className="input min-h-24" required minLength={3} value={f.prescription_text} onChange={(e) => setF({ ...f, prescription_text: e.target.value })} placeholder="e.g. CBC, LFT and Thyroid profile. Fasting sample preferred." />
+          </Field>
+          <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={() => setOpen(false)}>Cancel</button><button className="btn-primary" disabled={busy}>{busy ? 'Ordering…' : 'Send to labs'}</button></div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
+
 function Documents({ docs, patientId, role, reload }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ title: '', category: 'lab_report', doc_date: '' });
@@ -381,7 +473,7 @@ function Documents({ docs, patientId, role, reload }) {
               </div>
               <p className="mt-2 text-xs text-slate-500">By {d.uploaded_by_role === 'doctor' ? 'Dr. ' : ''}{d.uploaded_by_name}{d.hospital_name ? ` · ${d.hospital_name}` : ''}</p>
               <div className="mt-3 flex items-center justify-between">
-                {d.verified ? <Badge tone="green" icon={BadgeCheck}>Verified{d.verified_by_name ? ` · Dr. ${d.verified_by_name}` : ''}</Badge> : <Badge tone="amber">Pending verification</Badge>}
+                {d.verified ? <Badge tone="green" icon={BadgeCheck}>Verified{d.verified_by_name ? ` · ${d.verified_by_role === 'doctor' ? 'Dr. ' : ''}${d.verified_by_name}` : ''}</Badge> : <Badge tone="amber">Pending verification</Badge>}
                 <div className="flex gap-1">
                   {role === 'doctor' && !d.verified && <RowBtn icon={BadgeCheck} label="Verify" tone="text-emerald-700 hover:bg-emerald-50" onClick={() => verify(d.id)} />}
                   <RowBtn icon={Eye} label="View" tone="text-sky-700 hover:bg-sky-50" onClick={() => openBlob(`/documents/${d.id}`).catch((e) => toast.error(e.message))} />

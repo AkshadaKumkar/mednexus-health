@@ -3,7 +3,7 @@ import { api, getToken, setToken } from './api';
 
 const AuthCtx = createContext(null);
 
-export const HOME = { patient: '/patient', doctor: '/doctor', hospital_admin: '/hospital', super_admin: '/admin' };
+export const HOME = { patient: '/patient', doctor: '/doctor', hospital_admin: '/hospital', lab: '/lab', super_admin: '/admin' };
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -36,6 +36,14 @@ export function AuthProvider({ children }) {
     return me;
   };
 
+  const loginOtp = async (phone, code) => {
+    const { token } = await api.post('/auth/login/otp', { phone, code });
+    setToken(token);
+    const me = await api.get('/auth/me');
+    setUser(me);
+    return me;
+  };
+
   const loginWithToken = async (token) => {
     setToken(token);
     const me = await api.get('/auth/me');
@@ -48,7 +56,7 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  return <AuthCtx.Provider value={{ user, loading, login, loginWithToken, logout, refresh }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, loading, login, loginOtp, loginWithToken, logout, refresh }}>{children}</AuthCtx.Provider>;
 }
 
 export const useAuth = () => useContext(AuthCtx);

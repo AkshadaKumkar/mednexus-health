@@ -11,6 +11,7 @@ const ROLES = [
   { id: 'patient', label: 'Patients' },
   { id: 'doctor', label: 'Doctors' },
   { id: 'hospital_admin', label: 'Hospital admins' },
+  { id: 'lab', label: 'Labs' },
   { id: 'super_admin', label: 'Super admins' },
 ];
 
@@ -47,8 +48,8 @@ export default function AdminUsers() {
             empty={{ title: 'No users found', icon: Users }}
             columns={[
               { key: 'name', label: 'User', render: (u) => <div className="flex items-center gap-3"><Avatar name={u.name} className="h-9 w-9 text-xs" /><div><p className="font-semibold">{u.name}</p><p className="text-xs text-slate-500">{u.email}</p></div></div> },
-              { key: 'role', label: 'Role', render: (u) => <Badge tone={{ patient: 'blue', doctor: 'teal', hospital_admin: 'violet', super_admin: 'amber' }[u.role]}>{ROLE_LABEL[u.role]}</Badge> },
-              { key: 'org', label: 'Health ID / Hospital', render: (u) => u.health_id ? <span className="font-mono text-xs">{u.health_id}</span> : u.hospital_name || '—' },
+              { key: 'role', label: 'Role', render: (u) => <Badge tone={{ patient: 'blue', doctor: 'teal', hospital_admin: 'violet', lab: 'green', super_admin: 'amber' }[u.role]}>{ROLE_LABEL[u.role]}</Badge> },
+              { key: 'org', label: 'Health ID / Hospital', render: (u) => u.health_id ? <span className="font-mono text-xs">{u.health_id}</span> : u.lab_name || u.hospital_name || '—' },
               { key: 'created_at', label: 'Joined', render: (u) => fmtDate(u.created_at) },
               { key: 'last_login', label: 'Last active', render: (u) => (u.last_login ? timeAgo(u.last_login) : 'Never') },
               { key: 'status', label: 'Status', render: (u) => <StatusBadge status={u.status} /> },

@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { config } from './config.js';
-import { User, Patient, Doctor, Consent } from './db.js';
+import { User, Patient, Doctor, Laboratory, Consent } from './db.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -29,8 +29,10 @@ export async function authenticate(req, _res, next) {
   delete user._id;
   if (user.role === 'patient') user.patient = await Patient.findOne({ user_id: user.id }).lean();
   if (user.role === 'doctor') user.doctor = await Doctor.findOne({ user_id: user.id }).lean();
+  if (user.role === 'lab') user.lab = await Laboratory.findOne({ id: Number(user.lab_id) }).lean();
   if (user.patient) delete user.patient._id;
   if (user.doctor) delete user.doctor._id;
+  if (user.lab) delete user.lab._id;
   req.user = user;
   next();
 }

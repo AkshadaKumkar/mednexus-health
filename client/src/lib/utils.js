@@ -40,4 +40,4 @@ export const today = () => new Date().toISOString().slice(0, 10);
 export const initials = (n = '') => n.split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
 export const titleCase = (s = '') => s.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 export const fileSize = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.ceil(b / 1024)} KB`);
-export const ROLE_LABEL = { patient: 'Patient', doctor: 'Doctor', hospital_admin: 'Hospital Admin', super_admin: 'Network Admin', system: 'System' };
+export const ROLE_LABEL = { patient: 'Patient', doctor: 'Doctor', hospital_admin: 'Hospital Admin', lab: 'Diagnostic Lab', super_admin: 'Network Admin', system: 'System' };

@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import clsx from 'clsx';
 import {
   LayoutDashboard, IdCard, FileHeart, ShieldCheck, CalendarDays, History, UserCog, Users, ScanLine, Building2,
-  Stethoscope, ScrollText, Bell, LogOut, Menu, X, Settings, Bot, CheckCheck, AlertTriangle,
+  Stethoscope, ScrollText, Bell, LogOut, Menu, X, Settings, Bot, CheckCheck, AlertTriangle, Upload, FileText, FlaskConical,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { api, subscribe } from '../lib/api';
@@ -34,14 +34,23 @@ const NAV = {
   ],
   hospital_admin: [
     { to: '/hospital', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/hospital/scan', label: 'Scan & Assign', icon: ScanLine },
     { to: '/hospital/doctors', label: 'Doctors', icon: Stethoscope },
     { to: '/hospital/patients', label: 'Patients & Registration', icon: Users },
     { to: '/hospital/appointments', label: 'Appointments', icon: CalendarDays },
+    { to: '/hospital/settings', label: 'Settings & Privacy', icon: ShieldCheck },
     { to: '/hospital/audit', label: 'Audit Trail', icon: ScrollText },
+  ],
+  lab: [
+    { to: '/lab', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/lab/scan', label: 'Scan / Find Patient', icon: ScanLine },
+    { to: '/lab/upload', label: 'Upload Report', icon: Upload },
+    { to: '/lab/reports', label: 'My Reports', icon: FileText },
   ],
   super_admin: [
     { to: '/admin', label: 'Network Overview', icon: LayoutDashboard, end: true },
     { to: '/admin/hospitals', label: 'Hospitals', icon: Building2 },
+    { to: '/admin/labs', label: 'Laboratories', icon: FlaskConical },
     { to: '/admin/users', label: 'Users', icon: Users },
     { to: '/admin/audit', label: 'Audit Ledger', icon: ScrollText },
   ],
@@ -63,6 +72,7 @@ export default function Layout() {
         <p className="text-[10px] font-semibold tracking-widest text-sky-300/80 uppercase">{ROLE_LABEL[user.role]}</p>
         <p className="truncate text-sm font-semibold text-white">{user.role === 'doctor' ? `Dr. ${user.name}` : user.name}</p>
         {user.hospital && <p className="truncate text-xs text-slate-400">{user.hospital.name}</p>}
+        {user.lab && <p className="truncate text-xs text-slate-400">{user.lab.city} · {user.lab.code}</p>}
         {user.patient && <p className="font-mono text-xs text-teal-300">{user.patient.health_id}</p>}
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 scrollbar-thin">

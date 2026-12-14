@@ -50,3 +50,7 @@ export function isValidHealthId(id) {
 export function generateHospitalCode() {
   return 'HSP-' + crypto.randomBytes(3).toString('hex').toUpperCase();
 }
+
+export function generateLabCode() {
+  return 'LAB-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+}

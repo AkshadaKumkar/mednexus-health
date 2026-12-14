@@ -1,13 +1,22 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import crypto from 'node:crypto';
-import { Hospital, User, Doctor, Patient, Encounter, Appointment, Consent, AuditLog, update } from '../db.js';
-import { authenticate, requireRole, HttpError } from '../auth.js';
+import bcrypt from 'bcryptjs';
+import multer from 'multer';
+import path from 'node:path';
+import {
+  Hospital, User, Doctor, Patient, Encounter, Appointment, Consent, AuditLog, Assignment, Document, TestRequest,
+  HOSPITAL_SERVICES, insert, update,
+} from '../db.js';
+import { authenticate, requireRole, HttpError, getPatientOr404 } from '../auth.js';
 import { audit } from '../audit.js';
 import { notify } from '../events.js';
 import { createPatient, createDoctor } from './auth.js';
 import { loadUsers, lastVisitMap } from '../store.js';
 import { ageOf } from '../ai.js';
+import { resolvePatientId } from '../lookup.js';
+import { generateHealthId, randomToken, decrypt, sha256 } from '../crypto.js';
+import { saveBufferDoc, readEncryptedBlob } from '../files.js';
 
 const r = Router();
 r.use(authenticate, requireRole('hospital_admin'));
@@ -69,6 +78,7 @@ r.get('/doctors', async (req, res) => {
       created_at: u.created_at, last_login: u.last_login,
       id: d.id, specialization: d.specialization, license_no: d.license_no,
       qualification: d.qualification, experience_years: d.experience_years,
+      duty_status: d.duty_status || 'available',
       encounters: countMap.get(d.id) ?? 0,
     };
   });
@@ -90,16 +100,28 @@ r.post('/doctors', async (req, res) => {
 });
 
 r.patch('/doctors/:userId', async (req, res) => {
-  const { status } = z.object({ status: z.enum(['active', 'suspended', 'rejected']) }).parse(req.body);
+  const body = z.object({
+    status: z.enum(['active', 'suspended', 'rejected']).optional(),
+    duty_status: z.enum(['available', 'on_duty', 'off_duty']).optional(),
+  }).parse(req.body);
+  if (!body.status && !body.duty_status) throw new HttpError(400, 'Nothing to update');
   const u = await User.findOne({ id: Number(req.params.userId), role: 'doctor', hospital_id: req.user.hospital_id }).select('id name').lean();
   if (!u) throw new HttpError(404, 'Doctor not found');
-  await update(User, u.id, { status });
-  if (status !== 'active') {
-    const d = await Doctor.findOne({ user_id: u.id }).select('id').lean();
-    if (d) await Consent.updateMany({ doctor_id: d.id, status: { $in: ['approved', 'pending'] } }, { $set: { status: 'revoked', decided_at: new Date().toISOString() } });
+  const d = await Doctor.findOne({ user_id: u.id, hospital_id: req.user.hospital_id }).select('id').lean();
+  if (!d) throw new HttpError(404, 'Doctor profile not found');
+  if (body.duty_status) {
+    await update(Doctor, d.id, { duty_status: body.duty_status });
+    await audit(req, 'DOCTOR_DUTY_UPDATED', { entity: 'doctor', entityId: d.id, details: { name: u.name, duty_status: body.duty_status } });
   }
-  await audit(req, `DOCTOR_${status.toUpperCase()}`, { entity: 'user', entityId: u.id, details: { name: u.name } });
-  if (status === 'active') await notify(u.id, { type: 'success', title: 'Account verified', body: 'Your license has been verified. Welcome aboard!' });
+  if (body.status) {
+    const { status } = body;
+    await update(User, u.id, { status });
+    if (status !== 'active') {
+      await Consent.updateMany({ doctor_id: d.id, status: { $in: ['approved', 'pending'] } }, { $set: { status: 'revoked', decided_at: new Date().toISOString() } });
+    }
+    await audit(req, `DOCTOR_${status.toUpperCase()}`, { entity: 'user', entityId: u.id, details: { name: u.name } });
+    if (status === 'active') await notify(u.id, { type: 'success', title: 'Account verified', body: 'Your license has been verified. Welcome aboard!' });
+  }
   res.json({ ok: true });
 });
 
@@ -134,16 +156,195 @@ r.get('/patients', async (req, res) => {
     .sort({ created_at: -1 }).lean();
   const users = await loadUsers([...new Set(patients.map((p) => p.user_id))]);
   const lastVisits = await lastVisitMap(patients.map((p) => p.id), { hospital_id: h });
+  const assignments = await Assignment.find({ hospital_id: h, status: 'active', patient_id: { $in: patients.map((p) => p.id) } }).lean();
+  const docIds = [...new Set(assignments.map((a) => a.doctor_id))];
+  const doctors = await Doctor.find({ id: { $in: docIds } }).lean();
+  const doctorUsers = await loadUsers(doctors.map((d) => d.user_id));
+  const doctorName = new Map(doctors.map((d) => [d.id, doctorUsers.get(d.user_id)?.name ?? null]));
+  const assignMap = new Map();
+  for (const a of assignments) {
+    if (!assignMap.has(a.patient_id)) assignMap.set(a.patient_id, []);
+    assignMap.get(a.patient_id).push({ doctor_id: a.doctor_id, name: doctorName.get(a.doctor_id) ?? null, created_at: a.created_at });
+  }
   res.json(patients.map((p) => {
     const u = users.get(p.user_id) || {};
     return {
       id: p.id, health_id: p.health_id, dob: p.dob, gender: p.gender, blood_group: p.blood_group, city: p.city,
       created_at: p.created_at, name: u.name ?? null, phone: u.phone ?? null, email: u.email ?? null,
       registered_here: p.registered_by_hospital === h,
+      incomplete: !!p.incomplete, emergency: !!p.emergency, linked_to: p.linked_to ?? null,
+      assigned_doctors: assignMap.get(p.id) || [],
       last_visit: lastVisits.get(p.id) ?? null,
       age: ageOf(p.dob),
     };
   }));
+});
+
+// ---------- Emergency (temporary) patient entry ----------
+r.post('/patients/emergency', async (req, res) => {
+  const data = z.object({
+    name: z.string().trim().min(2).max(100),
+    phone: z.string().trim().regex(/^[+\d][\d\s-]{7,15}$/),
+    gender: z.enum(['Male', 'Female', 'Other', 'Unknown']).default('Unknown'),
+    blood_group: z.string().trim().max(4).optional(),
+  }).parse(req.body);
+  const digits = data.phone.replace(/\D/g, '').slice(-10);
+  if (digits.length === 10) {
+    const phoneRe = new RegExp(digits.split('').join('\\D*'));
+    const nameRe = new RegExp(`^${data.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    const dupUser = await User.findOne({ role: 'patient', name: nameRe, phone: phoneRe }).select('id name').lean();
+    if (dupUser) {
+      const dupPatient = await Patient.findOne({ user_id: dupUser.id }).select('id health_id incomplete').lean();
+      throw new HttpError(409, `A matching patient already exists: ${dupUser.name}${dupPatient ? ` (${dupPatient.health_id})` : ''}. Scan their card instead of creating a new record.`);
+    }
+  }
+  const email = `emergency.${Date.now()}.${crypto.randomInt(1000, 9999)}@mednexus.local`;
+  const userId = await insert(User, {
+    role: 'patient', email, password_hash: bcrypt.hashSync(randomToken(18), 10),
+    name: data.name, phone: data.phone, status: 'incomplete',
+  });
+  let healthId;
+  do healthId = generateHealthId();
+  while (await Patient.findOne({ health_id: healthId }));
+  const patientId = await insert(Patient, {
+    user_id: userId, health_id: healthId, qr_token: randomToken(),
+    gender: data.gender === 'Unknown' ? 'Other' : data.gender,
+    blood_group: data.blood_group || undefined,
+    incomplete: true, emergency: true, registered_by_hospital: req.user.hospital_id,
+  });
+  await audit(req, 'EMERGENCY_PATIENT_REGISTERED', {
+    entity: 'patient', entityId: patientId, patientId,
+    details: { healthId, name: data.name, incomplete: true },
+  });
+  res.status(201).json({ id: patientId, health_id: healthId, name: data.name, phone: data.phone, incomplete: true });
+});
+
+// Link a temporary emergency record to the real patient so the file is not duplicated.
+r.post('/patients/:id/link', async (req, res) => {
+  const em = await Patient.findOne({ id: Number(req.params.id), registered_by_hospital: req.user.hospital_id, incomplete: true }).lean();
+  if (!em) throw new HttpError(404, 'Incomplete patient record not found');
+  const { health_id } = z.object({ health_id: z.string().trim().min(4) }).parse(req.body);
+  const targetId = await resolvePatientId(health_id);
+  if (targetId === em.id) throw new HttpError(400, 'A record cannot be linked to itself');
+  const target = await getPatientOr404(targetId);
+  await Assignment.updateMany({ patient_id: em.id, status: 'active' }, { $set: { patient_id: targetId, updated_at: new Date().toISOString() } });
+  await update(Patient, em.id, { incomplete: false, linked_to: targetId });
+  await audit(req, 'PATIENT_LINKED', {
+    entity: 'patient', entityId: em.id, patientId: targetId,
+    details: { emergencyPatientId: em.id, linkedTo: targetId, targetHealthId: target.health_id },
+  });
+  res.json({ ok: true, linked_to: { id: target.id, name: target.name, health_id: target.health_id } });
+});
+
+// ---------- Patient card scan & doctor assignment (front desk) ----------
+r.get('/scan', async (req, res) => {
+  const pid = await resolvePatientId(req.query.q);
+  const full = await getPatientOr404(pid);
+  const h = req.user.hospital_id;
+  await audit(req, 'PATIENT_LOOKUP', { entity: 'patient', entityId: pid, patientId: pid, details: { mode: 'front_desk_scan' } });
+  const [lastVisits, assignments, pendingTests] = await Promise.all([
+    lastVisitMap([pid], { hospital_id: h }),
+    Assignment.find({ patient_id: pid, hospital_id: h, status: 'active' }).lean(),
+    TestRequest.countDocuments({ patient_id: pid, status: { $in: ['pending', 'in_progress'] } }),
+  ]);
+  const doctors = await Doctor.find({ id: { $in: assignments.map((a) => a.doctor_id) } }).lean();
+  const doctorUsers = await loadUsers(doctors.map((d) => d.user_id));
+  res.json({
+    id: full.id, name: full.name, health_id: full.health_id, age: ageOf(full.dob), gender: full.gender,
+    blood_group: full.blood_group, city: full.city, photo: full.photo ?? null,
+    phone: full.phone, email: full.email,
+    incomplete: !!full.incomplete, emergency: !!full.emergency, linked_to: full.linked_to ?? null,
+    last_visit_here: lastVisits.get(pid) ?? null,
+    pending_tests: pendingTests,
+    assigned_to: assignments.map((a) => {
+      const d = doctors.find((x) => x.id === a.doctor_id);
+      return { doctor_id: a.doctor_id, name: doctorUsers.get(d?.user_id)?.name ?? null, specialization: d?.specialization ?? null, created_at: a.created_at };
+    }),
+  });
+});
+
+r.post('/assign', async (req, res) => {
+  const { q, doctor_id } = z.object({ q: z.string().trim().min(1), doctor_id: z.coerce.number().int().positive() }).parse(req.body);
+  const h = req.user.hospital_id;
+  const pid = await resolvePatientId(q);
+  const doctor = await Doctor.findOne({ id: doctor_id, hospital_id: h }).lean();
+  if (!doctor) throw new HttpError(404, 'Doctor not found at this hospital');
+  const docUser = await User.findOne({ id: doctor.user_id, role: 'doctor', status: 'active' }).select('id name').lean();
+  if (!docUser) throw new HttpError(400, 'This doctor is not active');
+  const existing = await Assignment.findOne({ patient_id: pid, doctor_id: doctor_id, hospital_id: h, status: 'active' }).lean();
+  if (existing) await update(Assignment, existing.id, { updated_at: new Date().toISOString() });
+  else await insert(Assignment, { patient_id: pid, doctor_id: doctor_id, hospital_id: h, assigned_by: req.user.id, status: 'active' });
+  const p = await getPatientOr404(pid);
+  await audit(req, 'PATIENT_ASSIGNED', {
+    entity: 'patient', entityId: pid, patientId: pid, hospitalId: h,
+    details: { doctor_id, doctor_name: docUser.name, healthId: p.health_id, already: !!existing },
+  });
+  await notify(docUser.id, {
+    type: 'info', title: 'Patient assigned to you',
+    body: `${p.name} (${p.health_id}) was assigned to you by the ${req.user.name} front desk. Request record consent if you need their history.`,
+    link: '/doctor/patients',
+  });
+  res.json({ ok: true, patient: { id: p.id, name: p.name, health_id: p.health_id }, doctor: { id: doctor.id, name: docUser.name, specialization: doctor.specialization }, already: !!existing });
+});
+
+// ---------- Hospital profile, services, privacy and license documents ----------
+r.get('/profile', async (req, res) => {
+  const h = await Hospital.findOne({ id: req.user.hospital_id }).select({ _id: 0 }).lean();
+  if (!h) throw new HttpError(404, 'Hospital not found');
+  const docs = await Document.find({ hospital_id: h.id, patient_id: null }).sort({ created_at: -1 }).select({ _id: 0, id: 1, title: 1, filename: 1, mime: 1, size: 1, created_at: 1, category: 1 }).lean();
+  res.json({ ...h, documents: docs });
+});
+
+r.put('/services', async (req, res) => {
+  const { services } = z.object({ services: z.array(z.enum(HOSPITAL_SERVICES)).min(1).max(HOSPITAL_SERVICES.length) }).parse(req.body);
+  await update(Hospital, req.user.hospital_id, { services });
+  await audit(req, 'HOSPITAL_SERVICES_UPDATED', { entity: 'hospital', entityId: req.user.hospital_id, hospitalId: req.user.hospital_id, details: { services } });
+  res.json({ ok: true, services });
+});
+
+r.put('/privacy', async (req, res) => {
+  const { doctor_view_phone } = z.object({ doctor_view_phone: z.coerce.boolean() }).parse(req.body);
+  await update(Hospital, req.user.hospital_id, { privacy: { doctor_view_phone } });
+  await audit(req, 'HOSPITAL_PRIVACY_UPDATED', { entity: 'hospital', entityId: req.user.hospital_id, hospitalId: req.user.hospital_id, details: { doctor_view_phone } });
+  res.json({ ok: true, privacy: { doctor_view_phone } });
+});
+
+const docUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ok = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype);
+    cb(ok ? null : new HttpError(400, 'Only PDF, JPG, PNG or WEBP files are allowed'), ok);
+  },
+});
+
+r.post('/documents', docUpload.single('file'), async (req, res) => {
+  if (!req.file) throw new HttpError(400, 'File is required');
+  const meta = z.object({ title: z.string().trim().min(2).max(150).default('Hospital document') }).parse(req.body);
+  const id = await saveBufferDoc(req.file.buffer, {
+    hospital_id: req.user.hospital_id, uploaded_by: req.user.id, patient_id: null,
+    category: 'license', title: meta.title, doc_date: new Date().toISOString().slice(0, 10),
+    filename: path.basename(req.file.originalname), mime: req.file.mimetype,
+  });
+  await audit(req, 'HOSPITAL_DOCUMENT_UPLOADED', { entity: 'document', entityId: id, hospitalId: req.user.hospital_id, details: { title: meta.title } });
+  res.status(201).json({ id });
+});
+
+r.get('/documents', async (req, res) => {
+  const docs = await Document.find({ hospital_id: req.user.hospital_id, patient_id: null }).sort({ created_at: -1 }).select('id title filename mime size created_at category').lean();
+  res.json(docs);
+});
+
+r.get('/documents/:docId', async (req, res) => {
+  const d = await Document.findOne({ id: Number(req.params.docId), hospital_id: req.user.hospital_id, patient_id: null }).lean();
+  if (!d) throw new HttpError(404, 'Document not found');
+  const buf = decrypt(await readEncryptedBlob(d.storage_name), d.iv, d.tag);
+  if (sha256(buf) !== d.sha256) throw new HttpError(500, 'Document integrity check failed');
+  await audit(req, 'DOCUMENT_VIEWED', { entity: 'document', entityId: d.id, hospitalId: req.user.hospital_id });
+  res.setHeader('Content-Type', d.mime);
+  res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(d.filename)}"`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(buf);
 });
 
 r.get('/audit', async (req, res) => {

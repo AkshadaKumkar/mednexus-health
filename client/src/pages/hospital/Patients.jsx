@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Users, UserPlus, Search } from 'lucide-react';
+import { Users, UserPlus, Search, Link2, TriangleAlert } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useFetch, fmtDate } from '../../lib/utils';
 import { PageHeader, PageLoader, Table, Badge, Avatar, Modal, Field, Alert } from '../../components/ui';
@@ -12,6 +12,7 @@ export default function HospitalPatients() {
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState(null);
   const [q, setQ] = useState('');
+  const [linking, setLinking] = useState(null);
   if (!data) return <PageLoader />;
   const rows = data.filter((p) => !q || `${p.name} ${p.health_id} ${p.phone}`.toLowerCase().includes(q.toLowerCase()));
   return (
@@ -29,16 +30,19 @@ export default function HospitalPatients() {
           rows={rows}
           empty={{ title: 'No patients yet' }}
           columns={[
-            { key: 'name', label: 'Patient', render: (p) => <div className="flex items-center gap-3"><Avatar name={p.name} className="h-9 w-9 text-xs" /><div><p className="font-semibold">{p.name}</p><p className="font-mono text-xs text-slate-500">{p.health_id}</p></div></div> },
+            { key: 'name', label: 'Patient', render: (p) => <div className="flex items-center gap-3"><Avatar name={p.name} className="h-9 w-9 text-xs" /><div><p className="font-semibold">{p.name}</p><p className="font-mono text-xs text-slate-500">{p.health_id}</p><div className="mt-1 flex flex-wrap gap-1">{p.incomplete && <Badge tone="amber" icon={TriangleAlert}>Incomplete{p.linked_to ? ' · linked' : ''}</Badge>}{p.emergency && <Badge tone="red">Emergency</Badge>}</div></div></div> },
             { key: 'age', label: 'Age / Sex', render: (p) => `${p.age} / ${p.gender?.[0]}` },
             { key: 'blood_group', label: 'Blood' },
             { key: 'phone', label: 'Contact', render: (p) => <div><p>{p.phone}</p><p className="text-xs text-slate-500">{p.email}</p></div> },
             { key: 'last_visit', label: 'Last visit here', render: (p) => fmtDate(p.last_visit) },
+            { key: 'assigned', label: 'Assigned to', render: (p) => (p.assigned_doctors?.length ? <div className="text-xs">{p.assigned_doctors.slice(0, 2).map((a) => <p key={a.doctor_id} className="font-semibold text-slate-700">Dr. {a.name}</p>)}{p.assigned_doctors.length > 2 && <p className="text-slate-500">+{p.assigned_doctors.length - 2} more</p>}</div> : <span className="text-xs text-slate-400">—</span>) },
             { key: 'registered_here', label: '', render: (p) => (p.registered_here ? <Badge tone="teal">Registered here</Badge> : null) },
+            { key: 'link', label: '', className: 'text-right', render: (p) => (p.incomplete && !p.linked_to ? <button className="btn-ghost btn-sm text-sky-700" onClick={() => setLinking(p)}><Link2 className="h-3.5 w-3.5" /> Link record</button> : null) },
           ]}
         />
       </div>
       <WalkIn open={open} onClose={() => setOpen(false)} onCreated={(c) => { setOpen(false); setCreated(c); reload(); }} />
+      <LinkPatient patient={linking} onClose={() => setLinking(null)} onLinked={() => { setLinking(null); reload(); }} />
       <Modal open={!!created} onClose={() => setCreated(null)} title="Patient registered" size="lg">
         {created && (
           <div className="space-y-5">
@@ -52,6 +56,37 @@ export default function HospitalPatients() {
         )}
       </Modal>
     </div>
+  );
+}
+
+function LinkPatient({ patient, onClose, onLinked }) {
+  const [healthId, setHealthId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api.post(`/hospital/patients/${patient.id}/link`, { health_id: healthId });
+      toast.success('Temporary record linked to the patient profile');
+      onLinked();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open={!!patient} onClose={onClose} title="Link temporary record" size="sm">
+      {patient && (
+        <form onSubmit={submit} className="space-y-4">
+          <Alert tone="amber">This emergency record is incomplete. Linking transfers its visits and assignments to the patient's full profile so nothing is duplicated.</Alert>
+          <Field label="Patient Health ID" hint={`Temporary record: ${patient.name} · ${patient.health_id}`}>
+            <input required className="input font-mono" value={healthId} onChange={(e) => setHealthId(e.target.value.toUpperCase())} placeholder="MNX-1234-5678-9012" />
+          </Field>
+          <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={busy}>{busy ? 'Linking…' : 'Link record'}</button></div>
+        </form>
+      )}
+    </Modal>
   );
 }
 

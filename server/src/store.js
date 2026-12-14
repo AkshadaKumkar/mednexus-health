@@ -1,4 +1,4 @@
-import { User, Hospital, Doctor, Patient, Encounter } from './db.js';
+import { User, Hospital, Doctor, Patient, Encounter, Laboratory } from './db.js';
 
 const ids = (rows, key) => [...new Set(rows.map((r) => r[key]).filter((v) => v != null))];
 
@@ -32,6 +32,11 @@ export async function loadDoctors(list) {
     const u = users.get(d.user_id) || {};
     return [d.id, { ...d, name: u.name ?? null, email: u.email ?? null, phone: u.phone ?? null, status: u.status ?? null }];
   }));
+}
+
+export async function loadLabs(list) {
+  if (!list.length) return new Map();
+  return mapById(await Laboratory.find({ id: { $in: list } }).lean());
 }
 
 export const lastVisitMap = async (patientIds, filter = {}) => {
@@ -68,6 +73,7 @@ export async function documentsWithNames(list) {
       uploaded_by_name: up?.name ?? null, uploaded_by_role: up?.role ?? null,
       hospital_name: hosp.get(d.hospital_id)?.name ?? null,
       verified_by_name: users.get(d.verified_by)?.name ?? null,
+      verified_by_role: users.get(d.verified_by)?.role ?? null,
     };
   });
 }

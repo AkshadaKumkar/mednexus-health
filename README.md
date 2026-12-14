@@ -13,8 +13,14 @@ One QR health card per patient, one consented record across every hospital.
 
 ## Features
 
-- **Digital Health ID + QR card**: Luhn-checked ID (`MNX-XXXX-XXXX-XXXC`) with the patient's photo. The card can be downloaded or printed and scanned at any hospital.
+- **Digital Health ID + QR card**: Luhn-checked ID (`MNX-XXXX-XXXX-XXXC`) with the patient's photo. The card can be downloaded or printed and scanned at any hospital. The QR encodes only the Patient ID — no clinical data.
+- **Registration with verification**: patients register with photo, DOB, blood group and mobile OTP; hospitals and labs upload their license document and are activated after super-admin approval. Login accepts email, hospital code / license number, or lab code / license number (plus patient mobile OTP).
+- **Front-desk scan & assign**: a hospital scans the card, sees identity details only, and assigns the patient to an available doctor. Doctors see the assigned list immediately and request record consent separately.
+- **Emergency patient entry**: name + phone create a temporary incomplete record with its own Health ID. Duplicate name/phone entries are refused; the temporary record can later be linked to the real patient so the file is not split.
+- **Hospital settings & privacy**: enable/disable offered services, control whether doctors may see patient phone numbers, and manage license documents.
+- **Doctor test requests → lab report**: a doctor orders a test with a prescription; any network lab offering that service can start it, upload the encrypted report, and the completed report lands on the patient's profile and the consenting doctor's chart.
 - **Unified cross-hospital record**: visits, prescriptions, labs, conditions, allergies, immunizations, procedures and documents. Every entry shows provenance (who added it, at which hospital, verified or self-reported).
+- **Clinic visit calendar**: the patient dashboard shows a month calendar with how many times the patient visited a clinic each day (click a day for diagnosis, doctor and hospital). Consent-holding doctors see the same calendar in the patient's chart.
 - **Patient-controlled consent**: request → approve with a chosen duration → revoke at any time. A 6-digit in-person share code expires after 10 minutes.
 - **Emergency break-glass**: 24-hour access that requires a written reason. It notifies the patient and admins in real time and is flagged in the ledger.
 - **Public emergency card** (opt-in): blood group, allergies, conditions and emergency contact, available to first responders via the QR code.
@@ -26,11 +32,12 @@ One QR health card per patient, one consented record across every hospital.
 - **Tamper-evident audit ledger**: hash-chained entries with one-click integrity verification.
 - **HL7 FHIR R4 export** of the full patient record.
 - **Real-time notifications** via Server-Sent Events.
-- **Role portals**:
-  - Patient
-  - Doctor
-  - Hospital admin: doctor verification, walk-in registration, appointment desk
-  - Super admin: network analytics, hospital approval
+- **Role portals** (all roles sign in from the same login page):
+  - Patient: password or mobile OTP
+  - Doctor: assigned patients, duty status, test orders, patient chart with BP/weight trends
+  - Hospital admin: scan & assign, emergency entry, doctor roster with duty, services & privacy settings, license documents
+  - Diagnostic lab: enable offered services, pick up doctor test requests, scan the health card and upload encrypted reports
+  - Super admin: network analytics, hospital approval, laboratory approval
 
 ## Tech stack
 
@@ -65,7 +72,7 @@ One QR health card per patient, one consented record across every hospital.
 
    ```bash
    npm run install:all     # first time only
-   npm run dev             # API :5000 + web :5173
+   npm run dev             # API (PORT from server/.env, default 5000) + web :5173
    ```
 
 Open http://localhost:5173.
@@ -73,7 +80,7 @@ Open http://localhost:5173.
 Demo data seeds automatically the first time the API connects to an empty database.
 To wipe and reseed: `npm run seed`.
 
-Production: `npm run build && npm start` (served on http://localhost:5000).
+Production: `npm run build && npm start` (served on the `PORT` from `server/.env`, 5000 by default).
 
 ## Demo accounts
 
@@ -83,9 +90,11 @@ Production: `npm run build && npm start` (served on http://localhost:5000).
 | Hospital admin | admin@lifeline.in | Hospital@123 |
 | Doctor | dr.ananya@lifeline.in | Doctor@123 |
 | Doctor (other hospital) | dr.rohan@sanjeevani.in | Doctor@123 |
+| Diagnostic lab | lab@primedx.in / LAB-PUN-0001 | Lab@123 |
+| Lab awaiting approval | lab@citycare.in / LAB-PUN-0002 | Lab@123 |
 | Patient | rahul@mednexus.health | Patient@123 |
 
-The login page also has one-click demo buttons.
+The login page also has one-click demo buttons. Patients can use **Patient OTP** with the seeded mobile `+91 98765 43210` (the demo OTP is shown on screen — no SMS gateway is connected). Hospitals sign in with `HSP-…` / license number, labs with `LAB-…` / license number.
 
 ## Configuration
 

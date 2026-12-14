@@ -21,6 +21,7 @@ import adminRoutes from './routes/admin.js';
 import miscRoutes from './routes/misc.js';
 import reviewRoutes from './routes/reviews.js';
 import recommendationRoutes from './routes/recommendations.js';
+import labRoutes from './routes/lab.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -28,7 +29,7 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' }, contentSecurityPolicy: false }));
 app.use(cors({ origin: [config.appUrl, 'http://localhost:5173', 'http://127.0.0.1:5173'], credentials: false }));
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '5mb' }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'MedNexus API', db: dbReady(), database: dbReady() ? dbName() : null, time: new Date().toISOString() }));
 app.use('/api/auth', authRoutes);
@@ -39,6 +40,7 @@ app.use('/api/consents', consentRoutes);
 app.use('/api/doctor', doctorRoutes);
 app.use('/api/appointments', appointmentRoutes);
 app.use('/api/hospital', hospitalRoutes);
+app.use('/api/lab', labRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/recommendations', recommendationRoutes);

@@ -54,7 +54,7 @@ export function Badge({ tone = 'slate', children, className, icon: Icon }) {
 
 const STATUS_TONE = {
   active: 'green', approved: 'green', confirmed: 'green', completed: 'teal', normal: 'green', verified: 'green',
-  pending: 'amber', requested: 'amber', moderate: 'amber', high: 'red', low: 'blue',
+  pending: 'amber', in_progress: 'blue', requested: 'amber', moderate: 'amber', high: 'red', low: 'blue',
   denied: 'red', rejected: 'red', revoked: 'slate', expired: 'slate', cancelled: 'slate', suspended: 'red', critical: 'red', severe: 'red',
   emergency: 'red', resolved: 'slate', stopped: 'slate', mild: 'blue', superseded: 'slate', no_show: 'slate',
 };

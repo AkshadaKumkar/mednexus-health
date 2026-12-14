@@ -25,6 +25,8 @@ function schema(def, { hide = [], ...extra } = {}) {
   return s;
 }
 
+export const HOSPITAL_SERVICES = ['Emergency', 'ICU', 'Lab', 'X-Ray', 'Pharmacy', 'Operation Theatre', 'Maternity', 'Ambulance'];
+
 export const Hospital = mongoose.model('Hospital', schema({
   code: { type: String, index: true },
   name: String,
@@ -32,18 +34,21 @@ export const Hospital = mongoose.model('Hospital', schema({
   type: { type: String, default: 'Multi-speciality' },
   address: String, city: String, state: String, phone: String, email: String,
   beds: { type: Number, default: 0 },
+  services: { type: [String], default: [] },
+  privacy: { type: mongoose.Schema.Types.Mixed, default: { doctor_view_phone: true } },
   status: { type: String, default: 'pending' },
   created_at: { type: String, default: now },
 }));
 
 export const User = mongoose.model('User', schema({
-  role: { type: String, enum: ['patient', 'doctor', 'hospital_admin', 'super_admin'], index: true },
+  role: { type: String, enum: ['patient', 'doctor', 'hospital_admin', 'lab', 'super_admin'], index: true },
   email: { type: String, unique: true, lowercase: true, trim: true },
   password_hash: String,
   name: String,
   phone: String,
   status: { type: String, default: 'active' },
   hospital_id: Number,
+  lab_id: Number,
   last_login: String,
   created_at: { type: String, default: now },
 }, { hide: ['password_hash'] }));
@@ -60,6 +65,9 @@ export const Patient = mongoose.model('Patient', schema({
   organ_donor: { type: Boolean, default: false },
   emergency_public: { type: Boolean, default: true },
   registered_by_hospital: Number,
+  incomplete: { type: Boolean, default: false },
+  emergency: { type: Boolean, default: false },
+  linked_to: Number,
   share_code: String, share_code_expires: String,
   created_at: { type: String, default: now },
 }));
@@ -71,6 +79,55 @@ export const Doctor = mongoose.model('Doctor', schema({
   license_no: { type: String, unique: true },
   qualification: String,
   experience_years: { type: Number, default: 0 },
+  duty_status: { type: String, default: 'available' },
+}));
+
+export const LAB_SERVICES = ['Blood Test', 'Urine Test', 'Sonography', 'X-Ray'];
+
+export const Laboratory = mongoose.model('Laboratory', schema({
+  code: { type: String, index: true },
+  name: String,
+  type: { type: String, default: 'Diagnostic Laboratory' },
+  license_no: String,
+  address: String, city: String, state: String, phone: String, email: String,
+  services: { type: [String], default: [] },
+  status: { type: String, default: 'active' },
+  created_at: { type: String, default: now },
+}));
+
+// Hospital front desk assigns a patient to a doctor after scanning the health card.
+export const Assignment = mongoose.model('Assignment', schema({
+  patient_id: { type: Number, index: true },
+  doctor_id: { type: Number, index: true },
+  hospital_id: { type: Number, index: true },
+  assigned_by: Number,
+  status: { type: String, default: 'active' },
+  created_at: { type: String, default: now },
+  updated_at: String,
+}));
+
+// Doctor-ordered test the lab performs; the uploaded report is linked back here.
+export const TestRequest = mongoose.model('TestRequest', schema({
+  patient_id: { type: Number, index: true },
+  doctor_id: { type: Number, index: true },
+  hospital_id: Number,
+  lab_id: Number,
+  test_type: String,
+  prescription_text: String,
+  status: { type: String, default: 'pending' },
+  report_document_id: Number,
+  created_at: { type: String, default: now },
+  updated_at: String,
+}));
+
+// One-time passwords for patient mobile verification / OTP sign-in.
+export const Otp = mongoose.model('Otp', schema({
+  phone: { type: String, index: true },
+  code_hash: String,
+  purpose: String,
+  expires_at: String,
+  attempts: { type: Number, default: 0 },
+  created_at: { type: String, default: now },
 }));
 
 export const Consent = mongoose.model('Consent', schema({
@@ -156,6 +213,7 @@ export const Document = mongoose.model('Document', schema({
   patient_id: { type: Number, index: true },
   uploaded_by: Number,
   hospital_id: Number,
+  lab_id: Number,
   category: { type: String, default: 'other' },
   title: String, doc_date: String,
   filename: String, mime: String, size: Number,
@@ -163,6 +221,11 @@ export const Document = mongoose.model('Document', schema({
   verified: { type: Boolean, default: false },
   verified_by: Number,
   created_at: { type: String, default: now },
+}));
+
+export const Blob = mongoose.model('Blob', schema({
+  storage_name: { type: String, index: true },
+  data: Buffer,
 }));
 
 export const Appointment = mongoose.model('Appointment', schema({
