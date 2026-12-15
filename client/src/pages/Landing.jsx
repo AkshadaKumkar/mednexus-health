@@ -1,24 +1,21 @@
 import { Link } from 'react-router-dom';
 import {
-  QrCode, ShieldCheck, Brain, Building2, FileLock2, Siren, ScrollText, HeartPulse, Stethoscope, UserRound, ArrowRight,
-  CheckCircle2, Network, Bell, FileJson, Pill, Star,
+  QrCode, ShieldCheck, Brain, Building2, HeartPulse, Stethoscope, UserRound, ArrowRight,
+  CheckCircle2, Network, Bell, FlaskConical, LogIn, HelpCircle,
 } from 'lucide-react';
 import Logo from '../components/Logo';
 import { useFetch } from '../lib/utils';
-import { useAuth, HOME } from '../lib/auth';
 
 const FEATURES = [
   { icon: QrCode, title: 'QR Digital Health Card', text: 'Every patient gets a photo ID, checksum-verified Health ID and a QR card that resolves to a controlled access workflow — never raw data.' },
   { icon: Building2, title: 'Cross-Hospital Records', text: 'One longitudinal record across every participating hospital, with provenance showing who added what, where.' },
   { icon: Brain, title: 'AI Clinical Summaries', text: 'Concise history summaries, risk scoring, abnormal-lab and repeated-test detection, plus a clinical copilot that answers questions about the record.' },
-  { icon: Stethoscope, title: 'AI Doctor Recommendation', text: 'Describe symptoms and get the right specialty, ranked by verified patient ratings and experience across the network.' },
-  { icon: Star, title: 'Verified Doctor Reviews', text: 'Only patients with a completed visit can rate a doctor, so every star reflects a real consultation.' },
-  { icon: ShieldCheck, title: 'Patient-Controlled Consent', text: 'Doctors request access; patients approve, set duration, or revoke at any time. In-clinic share codes for instant consent.' },
-  { icon: Siren, title: 'Emergency Break-Glass', text: 'Time-boxed emergency access with mandatory justification, patient alerts and admin review — plus an opt-in first-responder card.' },
-  { icon: Pill, title: 'Prescription Safety', text: 'Real-time allergy cross-reactivity, drug–drug interaction, kidney and pregnancy checks before a prescription is saved.' },
-  { icon: ScrollText, title: 'Tamper-Evident Audit Ledger', text: 'Every view and change is written to a SHA-256 hash-chained ledger that can be verified for integrity at any time.' },
-  { icon: FileLock2, title: 'Encrypted Documents', text: 'Reports and scans are encrypted with AES-256-GCM at rest and integrity-checked on every download.' },
-  { icon: FileJson, title: 'HL7 FHIR R4 Export', text: 'Export a complete patient record as a standards-compliant FHIR Bundle for interoperability with other systems.' },
+];
+
+const ROLE_CARDS = [
+  { id: 'patient', icon: UserRound, title: 'Patient', desc: 'Health ID, QR card & your full history' },
+  { id: 'hospital', icon: Building2, title: 'Hospital', desc: 'Doctors, scan & assign, patient records' },
+  { id: 'lab', icon: FlaskConical, title: 'Lab', desc: 'Test requests, reports & uploads' },
 ];
 
 const ROLES = [
@@ -27,35 +24,49 @@ const ROLES = [
   { icon: Building2, title: 'Hospitals', points: ['Onboard & verify doctors', 'Walk-in patient registration', 'Appointment desk management', 'Analytics and audit trail'] },
 ];
 
+const HELP = [
+  {
+    q: 'How does the QR health card work?',
+    a: 'The QR encodes only your Patient ID — never your name, photo or medical details. At a hospital the front desk scans it to see your identity and assign a doctor, and the doctor must still request your consent before opening any clinical record.',
+  },
+  {
+    q: 'Who can see my health records?',
+    a: 'Only the doctors and hospitals you approve, for the duration you choose. You can revoke consent at any time and every view is listed in your access log. Emergency break-glass access is time-boxed, needs a written reason and alerts you immediately.',
+  },
+  {
+    q: 'Can I sign in without a password?',
+    a: 'Yes. Patients can sign in with their registered mobile number and a one-time code, or with their email and password. Your history, reports and consents are waiting on your dashboard after sign-in.',
+  },
+  {
+    q: 'How do hospitals and labs join?',
+    a: 'Pick the Hospital or Lab card above, complete registration and upload your license document. The network administrator verifies it and activates your account. Doctors register under their hospital and are verified by the hospital administrator.',
+  },
+];
+
 export default function Landing() {
   const { data: stats } = useFetch('/public/stats');
-  const { user } = useAuth();
   return (
-    <div className="min-h-screen bg-white">
+    <div id="home" className="min-h-screen scroll-mt-20 bg-white">
       <header className="sticky top-0 z-30 border-b border-slate-100 bg-white/80 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3.5">
-          <Logo />
-          <nav className="hidden gap-7 text-sm font-medium text-slate-600 md:flex">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5">
+          <Link to="/" aria-label="MedNexus home"><Logo /></Link>
+          <nav className="hidden gap-7 text-sm font-medium text-slate-600 lg:flex">
+            <a href="#home" className="font-semibold text-sky-600">Home</a>
             <a href="#features" className="hover:text-slate-900">Features</a>
             <a href="#how" className="hover:text-slate-900">How it works</a>
             <a href="#roles" className="hover:text-slate-900">For you</a>
+            <a href="#help" className="hover:text-slate-900">Help</a>
           </nav>
           <div className="flex gap-2">
-            {user ? (
-              <Link to={HOME[user.role]} className="btn-primary">Open dashboard <ArrowRight className="h-4 w-4" /></Link>
-            ) : (
-              <>
-                <Link to="/login" className="btn-ghost">Sign in</Link>
-                <Link to="/register" className="btn-primary">Get your Health ID</Link>
-              </>
-            )}
+            <Link to="/login" className="btn-secondary border-sky-600 bg-sky-600 text-white hover:bg-sky-700">Login</Link>
+            <Link to="/register" className="btn-primary">Sign up</Link>
           </div>
         </div>
       </header>
 
       <section className="relative overflow-hidden bg-gradient-to-b from-sky-50 via-white to-white">
         <div className="pointer-events-none absolute -top-40 left-1/2 h-[600px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-r from-sky-200/50 to-teal-200/50 blur-3xl" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 lg:grid-cols-2 lg:py-28">
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 lg:grid-cols-2 lg:py-24">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold text-sky-700 shadow-sm ring-1 ring-sky-100">
               <Network className="h-3.5 w-3.5" /> AI-powered cross-hospital health records
@@ -66,13 +77,42 @@ export default function Landing() {
               Complete history.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-slate-600">
-              MedNexus connects patients, doctors and hospitals through a secure QR health card, consent-based record sharing and AI summaries — so no report is ever lost and every doctor sees the full picture.
+              MedNexus connects patients, doctors, hospitals and labs through a secure QR health card, consent-based record sharing and AI summaries — so no report is ever lost and every doctor sees the full picture.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/register" className="btn-primary px-6 py-3 text-base">Register as patient <ArrowRight className="h-4 w-4" /></Link>
-              <Link to="/register?tab=hospital" className="btn-secondary px-6 py-3 text-base">Onboard a hospital</Link>
+
+            <div className="mt-8">
+              <p className="text-sm font-bold tracking-wide text-slate-700 uppercase">Register or login by role</p>
+              <div className="mt-3 grid max-w-xl gap-3 sm:grid-cols-3">
+                {ROLE_CARDS.map((r) => (
+                  <div key={r.id} className="group flex flex-col overflow-hidden rounded-2xl border-2 border-sky-200 bg-white shadow-lg shadow-sky-100/80 ring-4 ring-sky-100/60 transition hover:-translate-y-1 hover:border-sky-400 hover:shadow-xl hover:shadow-sky-100">
+                    <Link to={`/register?tab=${r.id}`} className="flex flex-1 flex-col p-4">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-teal-500 text-white shadow">
+                          <r.icon className="h-4 w-4" />
+                        </span>
+                        <span className="font-bold text-slate-900">{r.title}</span>
+                      </div>
+                      <p className="mt-2 flex-1 text-xs leading-relaxed text-slate-600">{r.desc}</p>
+                      <span className="btn-primary mt-3 w-full px-3 py-2 text-sm">
+                        Register <ArrowRight className="h-4 w-4" />
+                      </span>
+                    </Link>
+                    <Link
+                      to={`/login?role=${r.id}`}
+                      className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2 text-[11px] font-semibold text-slate-500 transition hover:bg-sky-50 hover:text-sky-700"
+                    >
+                      <span>Existing user?</span>
+                      <span className="inline-flex items-center gap-1 font-bold text-sky-700"><LogIn className="h-3.5 w-3.5" /> Login</span>
+                    </Link>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-slate-500">
+                Doctor? <Link to="/register?tab=doctor" className="font-semibold text-sky-700 hover:underline">Register under your hospital</Link>
+              </p>
             </div>
-            <div className="mt-10 grid max-w-lg grid-cols-4 gap-4">
+
+            <div className="mt-8 grid max-w-lg grid-cols-4 gap-4">
               {[['Hospitals', stats?.hospitals], ['Doctors', stats?.doctors], ['Patients', stats?.patients], ['Records', stats?.records]].map(([l, v]) => (
                 <div key={l}>
                   <p className="text-2xl font-extrabold text-slate-900">{v ?? '–'}</p>
@@ -85,13 +125,13 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="features" className="mx-auto max-w-7xl px-5 py-20">
+      <section id="features" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-20">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-sm font-bold tracking-wider text-sky-600 uppercase">Platform</p>
           <h2 className="mt-2 text-3xl font-extrabold text-slate-900 sm:text-4xl">Built for real clinical workflows</h2>
           <p className="mt-4 text-slate-600">Security, consent and interoperability are designed in from the start — not bolted on.</p>
         </div>
-        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-14 grid gap-5 md:grid-cols-3">
           {FEATURES.map((f) => (
             <div key={f.title} className="group rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-1 hover:border-sky-200 hover:shadow-xl hover:shadow-sky-100">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-teal-500 text-white shadow"><f.icon className="h-5 w-5" /></div>
@@ -102,7 +142,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="how" className="bg-slate-900 py-20 text-white">
+      <section id="how" className="scroll-mt-20 bg-slate-900 py-20 text-white">
         <div className="mx-auto max-w-7xl px-5">
           <h2 className="text-center text-3xl font-extrabold sm:text-4xl">How MedNexus works</h2>
           <div className="mt-14 grid gap-8 md:grid-cols-4">
@@ -123,7 +163,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="roles" className="mx-auto max-w-7xl px-5 py-20">
+      <section id="roles" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-20">
         <div className="grid gap-6 md:grid-cols-3">
           {ROLES.map((r) => (
             <div key={r.title} className="rounded-2xl border border-slate-200 p-7">
@@ -137,8 +177,30 @@ export default function Landing() {
         </div>
         <div className="mt-16 overflow-hidden rounded-3xl bg-gradient-to-r from-sky-600 to-teal-600 p-10 text-center text-white shadow-xl">
           <h2 className="text-3xl font-extrabold">Stop carrying files. Start carrying a QR.</h2>
-          <p className="mx-auto mt-3 max-w-xl text-sky-100">Create your free MedNexus Health ID in under a minute.</p>
-          <Link to="/register" className="btn mt-7 bg-white px-6 py-3 text-base text-sky-700 hover:bg-sky-50">Create Health ID <ArrowRight className="h-4 w-4" /></Link>
+          <p className="mx-auto mt-3 max-w-xl text-sky-100">Choose your role and create your MedNexus account in under a minute.</p>
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <Link to="/register?tab=patient" className="btn bg-white px-6 py-3 text-base text-sky-700 hover:bg-sky-50">Register as Patient <ArrowRight className="h-4 w-4" /></Link>
+            <Link to="/register?tab=hospital" className="btn bg-white/10 px-6 py-3 text-base text-white ring-1 ring-white/40 hover:bg-white/20">Register Hospital</Link>
+            <Link to="/register?tab=lab" className="btn bg-white/10 px-6 py-3 text-base text-white ring-1 ring-white/40 hover:bg-white/20">Register Lab</Link>
+          </div>
+        </div>
+      </section>
+
+      <section id="help" className="scroll-mt-20 border-t border-slate-100 bg-slate-50 py-20">
+        <div className="mx-auto max-w-5xl px-5">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="inline-flex items-center gap-1.5 text-sm font-bold tracking-wider text-sky-600 uppercase"><HelpCircle className="h-4 w-4" /> Help</p>
+            <h2 className="mt-2 text-3xl font-extrabold text-slate-900 sm:text-4xl">Common questions</h2>
+            <p className="mt-4 text-slate-600">Quick answers before you register or sign in.</p>
+          </div>
+          <div className="mt-12 grid gap-5 md:grid-cols-2">
+            {HELP.map((h) => (
+              <div key={h.q} className="rounded-2xl border border-slate-200 bg-white p-6">
+                <h3 className="font-bold text-slate-900">{h.q}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{h.a}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 

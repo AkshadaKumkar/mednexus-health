@@ -15,10 +15,18 @@ const DEMO = [
   { label: 'Network Admin', icon: ShieldCheck, email: 'admin@mednexus.health', password: 'Admin@123' },
 ];
 
+const ROLE_LOGIN = {
+  patient: { title: 'Patient login', sub: 'Sign in to see your health history, reports and consents.' },
+  doctor: { title: 'Doctor login', sub: 'Sign in with your email and password to open your patient list.' },
+  hospital: { title: 'Hospital login', sub: 'Sign in with your Hospital ID, license number or email.' },
+  lab: { title: 'Lab login', sub: 'Sign in with your Lab ID, license number or email.' },
+};
+
 export default function Login() {
   const { login, loginOtp } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
+  const roleCtx = ROLE_LOGIN[new URLSearchParams(loc.search).get('role')];
   const [mode, setMode] = useState('password');
   const [form, setForm] = useState({ email: '', password: '', phone: '', code: '' });
   const [busy, setBusy] = useState(false);
@@ -55,7 +63,7 @@ export default function Login() {
   };
 
   return (
-    <AuthShell title="Welcome back" subtitle="Sign in to your MedNexus account">
+    <AuthShell title={roleCtx?.title || 'Welcome back'} subtitle={roleCtx?.sub || 'Sign in to your MedNexus account'}>
       <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
         <button type="button" onClick={() => setMode('password')} className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold transition ${mode === 'password' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
           <KeyRound className="h-4 w-4" /> Password
@@ -123,8 +131,8 @@ export function AuthShell({ title, subtitle, children, wide }) {
         </div>
         <p className="relative text-xs text-slate-400">© {new Date().getFullYear()} MedNexus Health Network</p>
       </div>
-      <div className="flex flex-1 items-start justify-center overflow-y-auto bg-slate-50 px-5 py-10 lg:items-center">
-        <div className={wide ? 'w-full max-w-2xl' : 'w-full max-w-md'}>
+      <div className="flex flex-1 justify-center overflow-y-auto bg-slate-50 px-5 py-10">
+        <div className={`${wide ? 'max-w-2xl' : 'max-w-md'} my-auto w-full`}>
           <div className="mb-8 lg:hidden"><Logo /></div>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">{title}</h1>
           <p className="mt-1 mb-7 text-slate-500">{subtitle}</p>

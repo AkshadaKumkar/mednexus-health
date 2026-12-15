@@ -13,9 +13,17 @@ const BLOOD = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const HOSPITAL_SERVICES = ['Emergency', 'ICU', 'Lab', 'X-Ray', 'Pharmacy', 'Operation Theatre', 'Maternity', 'Ambulance'];
 const LAB_SERVICES = ['Blood Test', 'Urine Test', 'Sonography', 'X-Ray'];
 
+const TABS = [
+  { id: 'patient', label: 'Patient', icon: UserRound },
+  { id: 'doctor', label: 'Doctor', icon: Stethoscope },
+  { id: 'hospital', label: 'Hospital', icon: Building2 },
+  { id: 'lab', label: 'Lab', icon: FlaskConical },
+];
+
 export default function Register() {
-  const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get('tab') || 'patient');
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some((t) => t.id === params.get('tab')) ? params.get('tab') : 'patient';
+  const setTab = (id) => setParams({ tab: id }, { replace: true });
   const [done, setDone] = useState(null);
   return (
     <AuthShell wide title="Create your account" subtitle="Join the MedNexus connected-care network">
@@ -28,16 +36,7 @@ export default function Register() {
         </div>
       ) : (
         <>
-          <Tabs
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { id: 'patient', label: 'Patient', icon: UserRound },
-              { id: 'doctor', label: 'Doctor', icon: Stethoscope },
-              { id: 'hospital', label: 'Hospital', icon: Building2 },
-              { id: 'lab', label: 'Lab', icon: FlaskConical },
-            ]}
-          />
+          <Tabs value={tab} onChange={setTab} tabs={TABS} />
           <div className="mt-6">
             {tab === 'patient' && <PatientForm />}
             {tab === 'doctor' && <DoctorForm onDone={setDone} />}

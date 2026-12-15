@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth, HOME } from './lib/auth';
 import { PageLoader } from './components/ui';
 import Layout from './components/Layout';
@@ -54,11 +54,19 @@ function Guard({ roles, children }) {
   return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
 }
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
+
 export default function App() {
   const { user, loading } = useAuth();
   const authed = (el) => (loading ? <PageLoader /> : user ? <Navigate to={HOME[user.role]} replace /> : el);
 
   return (
+    <>
+    <ScrollToTop />
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={authed(<Login />)} />
@@ -107,5 +115,6 @@ export default function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </>
   );
 }
