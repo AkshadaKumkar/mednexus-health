@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import {
-  QrCode, ShieldCheck, Brain, Building2, HeartPulse, Stethoscope, UserRound, ArrowRight,
-  CheckCircle2, Network, Bell, FlaskConical, LogIn, HelpCircle,
+  QrCode, ShieldCheck, Brain, Building2, HeartPulse, UserRound, ArrowRight,
+  Network, Bell, FlaskConical, LogIn,
 } from 'lucide-react';
 import Logo from '../components/Logo';
 import { useFetch } from '../lib/utils';
@@ -13,34 +13,9 @@ const FEATURES = [
 ];
 
 const ROLE_CARDS = [
-  { id: 'patient', icon: UserRound, title: 'Patient', desc: 'Health ID, QR card & your full history' },
-  { id: 'hospital', icon: Building2, title: 'Hospital', desc: 'Doctors, scan & assign, patient records' },
-  { id: 'lab', icon: FlaskConical, title: 'Lab', desc: 'Test requests, reports & uploads' },
-];
-
-const ROLES = [
-  { icon: UserRound, title: 'Patients', points: ['Own your complete health history', 'Approve or revoke doctor access', 'See exactly who viewed your record', 'Book appointments & AI health assistant'] },
-  { icon: Stethoscope, title: 'Doctors', points: ['Scan a QR card to find patients', 'AI summary before every consult', 'Record visits & e-prescriptions', 'Drug safety alerts in real time'] },
-  { icon: Building2, title: 'Hospitals', points: ['Onboard & verify doctors', 'Walk-in patient registration', 'Appointment desk management', 'Analytics and audit trail'] },
-];
-
-const HELP = [
-  {
-    q: 'How does the QR health card work?',
-    a: 'The QR encodes only your Patient ID — never your name, photo or medical details. At a hospital the front desk scans it to see your identity and assign a doctor, and the doctor must still request your consent before opening any clinical record.',
-  },
-  {
-    q: 'Who can see my health records?',
-    a: 'Only the doctors and hospitals you approve, for the duration you choose. You can revoke consent at any time and every view is listed in your access log. Emergency break-glass access is time-boxed, needs a written reason and alerts you immediately.',
-  },
-  {
-    q: 'Can I sign in without a password?',
-    a: 'Yes. Patients can sign in with their registered mobile number and a one-time code, or with their email and password. Your history, reports and consents are waiting on your dashboard after sign-in.',
-  },
-  {
-    q: 'How do hospitals and labs join?',
-    a: 'Pick the Hospital or Lab card above, complete registration and upload your license document. The network administrator verifies it and activates your account. Doctors register under their hospital and are verified by the hospital administrator.',
-  },
+  { id: 'patient', icon: UserRound, title: 'Patient', desc: 'Health ID, QR card & your full history', loginLabel: 'Login' },
+  { id: 'hospital', icon: Building2, title: 'Hospital', desc: 'Doctors, scan & assign, patient records', loginLabel: 'Admin login' },
+  { id: 'lab', icon: FlaskConical, title: 'Lab', desc: 'Test requests, reports & uploads', loginLabel: 'Login' },
 ];
 
 export default function Landing() {
@@ -54,8 +29,6 @@ export default function Landing() {
             <a href="#home" className="font-semibold text-sky-600">Home</a>
             <a href="#features" className="hover:text-slate-900">Features</a>
             <a href="#how" className="hover:text-slate-900">How it works</a>
-            <a href="#roles" className="hover:text-slate-900">For you</a>
-            <a href="#help" className="hover:text-slate-900">Help</a>
           </nav>
           <div className="flex gap-2">
             <Link to="/login" className="btn-secondary border-sky-600 bg-sky-600 text-white hover:bg-sky-700">Login</Link>
@@ -66,7 +39,7 @@ export default function Landing() {
 
       <section className="relative overflow-hidden bg-gradient-to-b from-sky-50 via-white to-white">
         <div className="pointer-events-none absolute -top-40 left-1/2 h-[600px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-r from-sky-200/50 to-teal-200/50 blur-3xl" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 lg:grid-cols-2 lg:py-24">
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-14 lg:grid-cols-2 lg:py-20">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold text-sky-700 shadow-sm ring-1 ring-sky-100">
               <Network className="h-3.5 w-3.5" /> AI-powered cross-hospital health records
@@ -99,39 +72,26 @@ export default function Landing() {
                     </Link>
                     <Link
                       to={`/login?role=${r.id}`}
-                      className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2 text-[11px] font-semibold text-slate-500 transition hover:bg-sky-50 hover:text-sky-700"
+                      className="flex items-center justify-center gap-1.5 border-t border-slate-100 bg-slate-50 px-3 py-2 text-[11px] font-bold text-sky-700 transition hover:bg-sky-50"
                     >
-                      <span>Existing user?</span>
-                      <span className="inline-flex items-center gap-1 font-bold text-sky-700"><LogIn className="h-3.5 w-3.5" /> Login</span>
+                      <LogIn className="h-3.5 w-3.5 shrink-0" /> {r.loginLabel}
                     </Link>
                   </div>
                 ))}
               </div>
-              <p className="mt-3 text-xs text-slate-500">
-                Doctor? <Link to="/register?tab=doctor" className="font-semibold text-sky-700 hover:underline">Register under your hospital</Link>
-              </p>
-            </div>
-
-            <div className="mt-8 grid max-w-lg grid-cols-4 gap-4">
-              {[['Hospitals', stats?.hospitals], ['Doctors', stats?.doctors], ['Patients', stats?.patients], ['Records', stats?.records]].map(([l, v]) => (
-                <div key={l}>
-                  <p className="text-2xl font-extrabold text-slate-900">{v ?? '–'}</p>
-                  <p className="text-xs font-medium text-slate-500">{l}</p>
-                </div>
-              ))}
             </div>
           </div>
           <HeroVisual />
         </div>
       </section>
 
-      <section id="features" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-20">
+      <section id="features" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-16">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-sm font-bold tracking-wider text-sky-600 uppercase">Platform</p>
           <h2 className="mt-2 text-3xl font-extrabold text-slate-900 sm:text-4xl">Built for real clinical workflows</h2>
           <p className="mt-4 text-slate-600">Security, consent and interoperability are designed in from the start — not bolted on.</p>
         </div>
-        <div className="mt-14 grid gap-5 md:grid-cols-3">
+        <div className="mt-12 grid gap-5 md:grid-cols-3">
           {FEATURES.map((f) => (
             <div key={f.title} className="group rounded-2xl border border-slate-200 bg-white p-6 transition hover:-translate-y-1 hover:border-sky-200 hover:shadow-xl hover:shadow-sky-100">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-teal-500 text-white shadow"><f.icon className="h-5 w-5" /></div>
@@ -142,10 +102,10 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="how" className="scroll-mt-20 bg-slate-900 py-20 text-white">
+      <section id="how" className="scroll-mt-20 bg-slate-900 py-16 text-white">
         <div className="mx-auto max-w-7xl px-5">
           <h2 className="text-center text-3xl font-extrabold sm:text-4xl">How MedNexus works</h2>
-          <div className="mt-14 grid gap-8 md:grid-cols-4">
+          <div className="mt-12 grid gap-8 md:grid-cols-4">
             {[
               [UserRound, 'Register', 'Patient registers online or at any hospital desk and receives a Health ID + QR card.'],
               [QrCode, 'Scan', 'At a new hospital, the doctor scans the QR card or enters the Health ID.'],
@@ -163,51 +123,60 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="roles" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-20">
-        <div className="grid gap-6 md:grid-cols-3">
-          {ROLES.map((r) => (
-            <div key={r.title} className="rounded-2xl border border-slate-200 p-7">
-              <r.icon className="h-8 w-8 text-sky-600" />
-              <h3 className="mt-4 text-xl font-bold text-slate-900">For {r.title}</h3>
-              <ul className="mt-4 space-y-2.5">
-                {r.points.map((p) => <li key={p} className="flex gap-2 text-sm text-slate-600"><CheckCircle2 className="h-4 w-4 shrink-0 text-teal-500" />{p}</li>)}
-              </ul>
-            </div>
-          ))}
-        </div>
-        <div className="mt-16 overflow-hidden rounded-3xl bg-gradient-to-r from-sky-600 to-teal-600 p-10 text-center text-white shadow-xl">
-          <h2 className="text-3xl font-extrabold">Stop carrying files. Start carrying a QR.</h2>
-          <p className="mx-auto mt-3 max-w-xl text-sky-100">Choose your role and create your MedNexus account in under a minute.</p>
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <Link to="/register?tab=patient" className="btn bg-white px-6 py-3 text-base text-sky-700 hover:bg-sky-50">Register as Patient <ArrowRight className="h-4 w-4" /></Link>
-            <Link to="/register?tab=hospital" className="btn bg-white/10 px-6 py-3 text-base text-white ring-1 ring-white/40 hover:bg-white/20">Register Hospital</Link>
-            <Link to="/register?tab=lab" className="btn bg-white/10 px-6 py-3 text-base text-white ring-1 ring-white/40 hover:bg-white/20">Register Lab</Link>
-          </div>
-        </div>
-      </section>
-
-      <section id="help" className="scroll-mt-20 border-t border-slate-100 bg-slate-50 py-20">
-        <div className="mx-auto max-w-5xl px-5">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="inline-flex items-center gap-1.5 text-sm font-bold tracking-wider text-sky-600 uppercase"><HelpCircle className="h-4 w-4" /> Help</p>
-            <h2 className="mt-2 text-3xl font-extrabold text-slate-900 sm:text-4xl">Common questions</h2>
-            <p className="mt-4 text-slate-600">Quick answers before you register or sign in.</p>
-          </div>
-          <div className="mt-12 grid gap-5 md:grid-cols-2">
-            {HELP.map((h) => (
-              <div key={h.q} className="rounded-2xl border border-slate-200 bg-white p-6">
-                <h3 className="font-bold text-slate-900">{h.q}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600">{h.a}</p>
+      <section id="stats" className="border-b border-slate-100 bg-white">
+        <div className="mx-auto max-w-7xl px-5 py-12">
+          <p className="text-center text-sm font-bold tracking-wider text-sky-600 uppercase">MedNexus in numbers</p>
+          <div className="mx-auto mt-7 grid max-w-4xl grid-cols-2 gap-6 sm:grid-cols-4">
+            {[['Hospitals', stats?.hospitals], ['Doctors', stats?.doctors], ['Patients', stats?.patients], ['Records', stats?.records]].map(([l, v]) => (
+              <div key={l} className="text-center">
+                <p className="text-4xl font-extrabold tracking-tight text-slate-900">{v ?? '–'}</p>
+                <p className="mt-1 text-sm font-medium text-slate-500">{l}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <footer className="border-t border-slate-100 py-8">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-5 text-sm text-slate-500 sm:flex-row">
-          <Logo />
-          <p>MedNexus supports clinical review and does not replace professional medical judgment.</p>
+      <footer className="bg-slate-950 text-slate-400">
+        <div className="mx-auto max-w-7xl px-5 py-12">
+          <div className="grid gap-10 md:grid-cols-4">
+            <div className="md:col-span-2">
+              <Logo light />
+              <p className="mt-4 max-w-sm text-sm leading-relaxed">
+                A connected health record network built around the patient — one secure QR health card that works across every participating hospital and lab.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {['Consent-based sharing', 'AES-256 encrypted', 'Audit trail'].map((t) => (
+                  <span key={t} className="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1 text-xs font-medium text-slate-300 ring-1 ring-white/10">
+                    <ShieldCheck className="h-3.5 w-3.5 text-teal-400" /> {t}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-xs font-bold tracking-widest text-white uppercase">Quick links</p>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                <li><a href="#home" className="hover:text-white">Home</a></li>
+                <li><a href="#features" className="hover:text-white">Features</a></li>
+                <li><a href="#how" className="hover:text-white">How it works</a></li>
+                <li><Link to="/login" className="hover:text-white">Login</Link></li>
+                <li><Link to="/register" className="hover:text-white">Sign up</Link></li>
+              </ul>
+            </div>
+            <div>
+              <p className="text-xs font-bold tracking-widest text-white uppercase">Get started</p>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                <li><Link to="/register?tab=patient" className="hover:text-white">Register as Patient</Link></li>
+                <li><Link to="/register?tab=hospital" className="hover:text-white">Register as Hospital</Link></li>
+                <li><Link to="/register?tab=lab" className="hover:text-white">Register as Lab</Link></li>
+                <li><Link to="/login?role=hospital" className="hover:text-white">Hospital admin login</Link></li>
+              </ul>
+            </div>
+          </div>
+          <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-slate-500 sm:flex-row">
+            <p>© {new Date().getFullYear()} MedNexus Health Network. All rights reserved.</p>
+            <p>MedNexus supports clinical review and does not replace professional medical judgment.</p>
+          </div>
         </div>
       </footer>
     </div>

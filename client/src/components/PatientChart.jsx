@@ -420,7 +420,7 @@ function Tests({ rec, patientId, isDoctor, reload }) {
   );
 }
 
-function Documents({ docs, patientId, role, reload }) {
+export function Documents({ docs, patientId, role, reload }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ title: '', category: 'lab_report', doc_date: '' });
   const [file, setFile] = useState(null);

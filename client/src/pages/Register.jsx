@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { UserRound, Stethoscope, Building2, FlaskConical, CheckCircle2, Camera, Trash2, Upload, FileCheck2 } from 'lucide-react';
+import { UserRound, Building2, FlaskConical, CheckCircle2, Camera, Trash2, Upload, FileCheck2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { useFetch } from '../lib/utils';
 import { toSquareJpeg, fileToDataUrl } from '../lib/image';
 import { Field, Tabs, Alert } from '../components/ui';
 import { AuthShell } from './Login';
@@ -15,7 +14,6 @@ const LAB_SERVICES = ['Blood Test', 'Urine Test', 'Sonography', 'X-Ray'];
 
 const TABS = [
   { id: 'patient', label: 'Patient', icon: UserRound },
-  { id: 'doctor', label: 'Doctor', icon: Stethoscope },
   { id: 'hospital', label: 'Hospital', icon: Building2 },
   { id: 'lab', label: 'Lab', icon: FlaskConical },
 ];
@@ -39,7 +37,6 @@ export default function Register() {
           <Tabs value={tab} onChange={setTab} tabs={TABS} />
           <div className="mt-6">
             {tab === 'patient' && <PatientForm />}
-            {tab === 'doctor' && <DoctorForm onDone={setDone} />}
             {tab === 'hospital' && <HospitalForm onDone={setDone} />}
             {tab === 'lab' && <LabForm onDone={setDone} />}
           </div>
@@ -219,43 +216,6 @@ function PatientForm() {
         </div>
       </div>
       <button className="btn-primary w-full py-2.5" disabled={busy}>{busy ? 'Creating Health ID…' : 'Create my Health ID'}</button>
-    </form>
-  );
-}
-
-function DoctorForm({ onDone }) {
-  const { data: hospitals } = useFetch('/public/hospitals');
-  const [v, bind] = useForm({ hospital_id: '', experience_years: 0 });
-  const [busy, setBusy] = useState(false);
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const r = await api.post('/auth/register/doctor', v);
-      onDone(r.message);
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <form onSubmit={submit} className="space-y-6">
-      <Alert tone="blue">Your hospital administrator verifies your medical license before your account is activated.</Alert>
-      <div className="grid gap-4 sm:grid-cols-2"><Account bind={bind} /></div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Hospital">
-          <select required {...bind('hospital_id')}>
-            <option value="">Select hospital…</option>
-            {hospitals?.map((h) => <option key={h.id} value={h.id}>{h.name} — {h.city}</option>)}
-          </select>
-        </Field>
-        <Field label="Specialization"><input required {...bind('specialization')} placeholder="Cardiology" /></Field>
-        <Field label="Medical council reg. / license no."><input required {...bind('license_no')} placeholder="MMC-2015-12345" /></Field>
-        <Field label="Qualification"><input required {...bind('qualification')} placeholder="MBBS, MD" /></Field>
-        <Field label="Experience (years)"><input type="number" min={0} {...bind('experience_years')} /></Field>
-      </div>
-      <button className="btn-primary w-full py-2.5" disabled={busy}>{busy ? 'Submitting…' : 'Submit for verification'}</button>
     </form>
   );
 }

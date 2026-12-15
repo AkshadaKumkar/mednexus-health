@@ -3,7 +3,7 @@ import { api, getToken, setToken } from './api';
 
 const AuthCtx = createContext(null);
 
-export const HOME = { patient: '/patient', doctor: '/doctor', hospital_admin: '/hospital', lab: '/lab', super_admin: '/admin' };
+export const HOME = { patient: '/patient/card', doctor: '/doctor', hospital_admin: '/hospital', lab: '/lab', super_admin: '/admin' };
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);

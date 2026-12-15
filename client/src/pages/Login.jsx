@@ -16,9 +16,9 @@ const DEMO = [
 ];
 
 const ROLE_LOGIN = {
-  patient: { title: 'Patient login', sub: 'Sign in to see your health history, reports and consents.' },
+  patient: { title: 'Patient login', sub: 'Sign in to see your health card, basic details and upload documents.' },
   doctor: { title: 'Doctor login', sub: 'Sign in with your email and password to open your patient list.' },
-  hospital: { title: 'Hospital login', sub: 'Sign in with your Hospital ID, license number or email.' },
+  hospital: { title: 'Hospital login', sub: 'Sign in with your hospital administrator account (email, Hospital ID or license number).' },
   lab: { title: 'Lab login', sub: 'Sign in with your Lab ID, license number or email.' },
 };
 

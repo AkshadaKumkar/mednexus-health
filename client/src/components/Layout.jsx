@@ -15,15 +15,9 @@ import ErrorBoundary from './ErrorBoundary';
 
 const NAV = {
   patient: [
-    { to: '/patient', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/patient/card', label: 'Health Card', icon: IdCard },
-    { to: '/patient/records', label: 'My Records', icon: FileHeart },
+    { to: '/patient/documents', label: 'Upload Documents', icon: Upload },
     { to: '/patient/consents', label: 'Consent & Sharing', icon: ShieldCheck },
-    { to: '/patient/appointments', label: 'Appointments', icon: CalendarDays },
-    { to: '/patient/care', label: 'Care & Doctors', icon: Stethoscope },
-    { to: '/patient/access-log', label: 'Access History', icon: History },
-    { to: '/patient/assistant', label: 'AI Assistant', icon: Bot },
-    { to: '/patient/profile', label: 'Profile', icon: UserCog },
   ],
   doctor: [
     { to: '/doctor', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -129,7 +123,7 @@ export default function Layout() {
           </div>
         </header>
         <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+          <div className="w-full max-w-[1600px] p-4 sm:p-6 lg:p-8">
             <ErrorBoundary key={loc.pathname}>
               <Suspense fallback={<PageLoader />}>
                 <Outlet />
