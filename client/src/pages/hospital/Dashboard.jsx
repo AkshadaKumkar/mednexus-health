@@ -4,7 +4,7 @@ import { Building2, Stethoscope, UserCheck, Users, ClipboardList, CalendarClock,
 import { useFetch } from '../../lib/utils';
 import { PageHeader, PageLoader, Stat, Empty, Badge } from '../../components/ui';
 
-export const COLORS = ['#2563eb', '#3b82f6', '#60a5fa', '#1d4ed8', '#f59e0b', '#8b5cf6', '#64748b'];
+export const COLORS = ['#60a5fa', '#3b82f6', '#93c5fd', '#bfdbfe', '#f59e0b', '#8b5cf6', '#64748b'];
 
 export default function HospitalDashboard() {
   const { data } = useFetch('/hospital/dashboard');
@@ -31,7 +31,7 @@ export default function HospitalDashboard() {
               <XAxis dataKey="month" fontSize={11} />
               <YAxis allowDecimals={false} fontSize={11} />
               <Tooltip cursor={{ fill: '#eff6ff' }} />
-              <Bar dataKey="visits" fill="#2563eb" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="visits" fill="#60a5fa" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         ) : <Empty title="No visits yet" />}

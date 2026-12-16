@@ -137,7 +137,7 @@ export default function PatientConsents() {
           <div className="text-center">
             <p className="text-sm text-slate-600">Tell this code to your doctor at the clinic. It grants access for up to 7 days and expires in 10 minutes.</p>
             <div className="my-6 flex items-center justify-center gap-2">
-              {code.code.split('').map((d, i) => <span key={i} className="flex h-14 w-11 items-center justify-center rounded-xl bg-slate-900 font-mono text-2xl font-bold text-white">{d}</span>)}
+              {code.code.split('').map((d, i) => <span key={i} className="flex h-14 w-11 items-center justify-center rounded-xl bg-blue-100 font-mono text-2xl font-bold text-blue-800 ring-1 ring-blue-200">{d}</span>)}
             </div>
             <button className="btn-secondary btn-sm" onClick={() => { navigator.clipboard?.writeText(code.code); toast.success('Copied'); }}><Copy className="h-3.5 w-3.5" /> Copy</button>
             <p className="mt-4 text-xs text-slate-500">Valid until {fmtDateTime(code.expires)}</p>
