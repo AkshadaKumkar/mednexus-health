@@ -205,18 +205,16 @@ function EditReportModal({ report, onClose, onSaved }) {
           ) : (
             <div className="space-y-2">
               {tests.map((r, i) => (
-                <div key={i} className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-12">
-                  <input className="input sm:col-span-3" placeholder="Test name (Haemoglobin)" value={r.test_name} onChange={(e) => setRow(i, 'test_name', e.target.value)} aria-label="Test name" />
-                  <input className="input sm:col-span-2" placeholder="Value" inputMode="decimal" value={r.value} onChange={(e) => setRow(i, 'value', e.target.value)} aria-label="Value" />
-                  <input className="input sm:col-span-2" placeholder="Unit (g/dL)" value={r.unit} onChange={(e) => setRow(i, 'unit', e.target.value)} aria-label="Unit" />
-                  <input className="input sm:col-span-1" placeholder="Low" inputMode="decimal" value={r.ref_low} onChange={(e) => setRow(i, 'ref_low', e.target.value)} aria-label="Reference low" />
-                  <input className="input sm:col-span-1" placeholder="High" inputMode="decimal" value={r.ref_high} onChange={(e) => setRow(i, 'ref_high', e.target.value)} aria-label="Reference high" />
-                  <div className="flex items-center gap-1 sm:col-span-3">
-                    <select className="input min-w-0 flex-1" value={r.flag} onChange={(e) => setRow(i, 'flag', e.target.value)} aria-label="Flag">
-                      {FLAGS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-                    </select>
-                    <button type="button" className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600" onClick={() => removeRow(i)} title="Remove test"><Trash2 className="h-4 w-4" /></button>
-                  </div>
+                <div key={i} className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,.8fr)_minmax(0,.8fr)_minmax(0,.8fr)_minmax(0,.8fr)_minmax(0,1.2fr)_auto] sm:items-center">
+                  <input className="input min-w-0" placeholder="Test name (Haemoglobin)" value={r.test_name} onChange={(e) => setRow(i, 'test_name', e.target.value)} aria-label="Test name" />
+                  <input className="input min-w-0" placeholder="Value" inputMode="decimal" value={r.value} onChange={(e) => setRow(i, 'value', e.target.value)} aria-label="Value" />
+                  <input className="input min-w-0" placeholder="Unit (g/dL)" value={r.unit} onChange={(e) => setRow(i, 'unit', e.target.value)} aria-label="Unit" />
+                  <input className="input min-w-0 px-2.5" placeholder="Low" inputMode="decimal" value={r.ref_low} onChange={(e) => setRow(i, 'ref_low', e.target.value)} aria-label="Reference low" />
+                  <input className="input min-w-0 px-2.5" placeholder="High" inputMode="decimal" value={r.ref_high} onChange={(e) => setRow(i, 'ref_high', e.target.value)} aria-label="Reference high" />
+                  <select className="input min-w-0" value={r.flag} onChange={(e) => setRow(i, 'flag', e.target.value)} aria-label="Flag">
+                    {FLAGS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
+                  </select>
+                  <button type="button" className="justify-self-start rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 sm:justify-self-center" onClick={() => removeRow(i)} title="Remove test"><Trash2 className="h-4 w-4" /></button>
                 </div>
               ))}
             </div>
