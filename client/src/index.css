@@ -3,38 +3,50 @@
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-200: #bfdbfe;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #2563eb;
-  --color-brand-900: #1d4ed8;
+  /* Faint blue palette: blue, brand, sky and teal tokens all resolve to soft pastel blues. */
+  --color-blue-50: #f4f9ff;
+  --color-blue-100: #e7f2ff;
+  --color-blue-200: #d3e6fe;
+  --color-blue-300: #b4d6fd;
+  --color-blue-400: #8fc0fb;
+  --color-blue-500: #6aa8f5;
+  --color-blue-600: #4f8fe8;
+  --color-blue-700: #3e7bd4;
+  --color-blue-800: #3468b8;
+  --color-blue-900: #2d5795;
+  --color-blue-950: #274a7e;
 
-  /* Light blue palette: sky and teal accents resolve to blue across the app. */
-  --color-sky-50: #eff6ff;
-  --color-sky-100: #dbeafe;
-  --color-sky-200: #bfdbfe;
-  --color-sky-300: #93c5fd;
-  --color-sky-400: #60a5fa;
-  --color-sky-500: #3b82f6;
-  --color-sky-600: #2563eb;
-  --color-sky-700: #2563eb;
-  --color-sky-800: #1d4ed8;
-  --color-sky-900: #1e40af;
-  --color-sky-950: #1e3a8a;
+  --color-brand-50: #f4f9ff;
+  --color-brand-100: #e7f2ff;
+  --color-brand-200: #d3e6fe;
+  --color-brand-500: #6aa8f5;
+  --color-brand-600: #4f8fe8;
+  --color-brand-700: #3e7bd4;
+  --color-brand-900: #2d5795;
 
-  --color-teal-50: #eff6ff;
-  --color-teal-100: #dbeafe;
-  --color-teal-200: #bfdbfe;
-  --color-teal-300: #93c5fd;
-  --color-teal-400: #60a5fa;
-  --color-teal-500: #3b82f6;
-  --color-teal-600: #2563eb;
-  --color-teal-700: #2563eb;
-  --color-teal-800: #1d4ed8;
-  --color-teal-900: #1e40af;
-  --color-teal-950: #1e3a8a;
+  --color-sky-50: #f4f9ff;
+  --color-sky-100: #e7f2ff;
+  --color-sky-200: #d3e6fe;
+  --color-sky-300: #b4d6fd;
+  --color-sky-400: #8fc0fb;
+  --color-sky-500: #6aa8f5;
+  --color-sky-600: #4f8fe8;
+  --color-sky-700: #3e7bd4;
+  --color-sky-800: #3468b8;
+  --color-sky-900: #2d5795;
+  --color-sky-950: #274a7e;
+
+  --color-teal-50: #f4f9ff;
+  --color-teal-100: #e7f2ff;
+  --color-teal-200: #d3e6fe;
+  --color-teal-300: #b4d6fd;
+  --color-teal-400: #8fc0fb;
+  --color-teal-500: #6aa8f5;
+  --color-teal-600: #4f8fe8;
+  --color-teal-700: #3e7bd4;
+  --color-teal-800: #3468b8;
+  --color-teal-900: #2d5795;
+  --color-teal-950: #274a7e;
 }
 
 html {
@@ -97,9 +109,9 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes mnx-pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); }
-  70% { box-shadow: 0 0 0 12px rgba(37, 99, 235, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(79, 143, 232, 0.35); }
+  70% { box-shadow: 0 0 0 12px rgba(79, 143, 232, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(79, 143, 232, 0); }
 }
 .animate-float { animation: mnx-float 5s ease-in-out infinite; }
 .animate-float-soft { animation: mnx-float-soft 6s ease-in-out infinite; }

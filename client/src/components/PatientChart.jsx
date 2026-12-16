@@ -230,8 +230,8 @@ function Overview({ rec, patientId }) {
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <ReferenceLine y={130} stroke="#f43f5e" strokeDasharray="4 4" />
-                <Line type="monotone" dataKey="systolic" stroke="#3b82f6" strokeWidth={2.5} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="diastolic" stroke="#93c5fd" strokeWidth={2.5} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="systolic" stroke="#6aa8f5" strokeWidth={2.5} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="diastolic" stroke="#b4d6fd" strokeWidth={2.5} dot={{ r: 3 }} />
                 <Line type="monotone" dataKey="glucose" stroke="#a855f7" strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
@@ -245,7 +245,7 @@ function Overview({ rec, patientId }) {
                   <XAxis dataKey="date" fontSize={11} />
                   <YAxis fontSize={11} domain={['auto', 'auto']} unit=" kg" />
                   <Tooltip />
-                  <Line type="monotone" dataKey="weight" stroke="#60a5fa" strokeWidth={2.5} dot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="weight" stroke="#8fc0fb" strokeWidth={2.5} dot={{ r: 4 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

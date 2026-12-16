@@ -71,7 +71,7 @@ export default function Layout() {
             to={n.to}
             end={n.end}
             className={({ isActive }) =>
-              clsx('flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition', isActive ? 'bg-blue-600 text-white shadow shadow-blue-200' : 'hover:bg-blue-100 hover:text-blue-800')
+              clsx('flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition', isActive ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-100' : 'hover:bg-blue-100/70 hover:text-blue-800')
             }
           >
             <n.icon className="h-[18px] w-[18px]" />

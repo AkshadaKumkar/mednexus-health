@@ -65,8 +65,8 @@ export function StatusBadge({ status }) {
 export function Stat({ label, value, icon: Icon, tone = 'sky', hint }) {
   const tones = {
     sky: 'bg-blue-600',
-    teal: 'bg-blue-700',
-    violet: 'bg-indigo-600',
+    teal: 'bg-blue-500',
+    violet: 'bg-violet-400',
     amber: 'bg-amber-500',
     rose: 'bg-rose-600',
     slate: 'bg-slate-600',
