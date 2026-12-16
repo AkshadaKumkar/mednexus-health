@@ -84,7 +84,7 @@ export default function DoctorScan() {
             </div>
           ) : (
             <div className="card overflow-hidden">
-              <div className="flex items-center gap-4 bg-gradient-to-r from-sky-50 to-teal-50 p-6">
+              <div className="flex items-center gap-4 bg-blue-50 p-6">
                 <Avatar name={patient.name} className="h-14 w-14 text-lg" />
                 <div>
                   <p className="text-xl font-bold text-slate-900">{patient.name}</p>

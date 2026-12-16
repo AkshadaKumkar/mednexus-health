@@ -19,7 +19,7 @@ export function PageHeader({ title, subtitle, actions, icon: Icon }) {
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="flex items-center gap-3">
         {Icon && (
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-teal-500 text-white shadow">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white shadow">
             <Icon className="h-5 w-5" />
           </div>
         )}
@@ -64,16 +64,16 @@ export function StatusBadge({ status }) {
 
 export function Stat({ label, value, icon: Icon, tone = 'sky', hint }) {
   const tones = {
-    sky: 'from-sky-500 to-sky-600',
-    teal: 'from-teal-500 to-emerald-600',
-    violet: 'from-violet-500 to-indigo-600',
-    amber: 'from-amber-400 to-orange-500',
-    rose: 'from-rose-500 to-pink-600',
-    slate: 'from-slate-500 to-slate-700',
+    sky: 'bg-blue-600',
+    teal: 'bg-blue-700',
+    violet: 'bg-indigo-600',
+    amber: 'bg-amber-500',
+    rose: 'bg-rose-600',
+    slate: 'bg-slate-600',
   };
   return (
     <div className="card flex items-center gap-4 p-5">
-      <div className={clsx('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm', tones[tone])}>
+      <div className={clsx('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white shadow-sm', tones[tone])}>
         {Icon && <Icon className="h-6 w-6" />}
       </div>
       <div className="min-w-0">
@@ -154,9 +154,9 @@ export function Tabs({ tabs, value, onChange }) {
   );
 }
 
-export function Avatar({ name, className = 'h-10 w-10 text-sm', tone = 'from-sky-500 to-teal-500' }) {
+export function Avatar({ name, className = 'h-10 w-10 text-sm', tone = 'bg-blue-600' }) {
   const ini = String(name || '?').split(' ').filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
-  return <div className={clsx('flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-bold text-white', tone, className)}>{ini}</div>;
+  return <div className={clsx('flex shrink-0 items-center justify-center rounded-full font-bold text-white', tone, className)}>{ini}</div>;
 }
 
 export function Alert({ tone = 'amber', icon: Icon, title, children, className }) {

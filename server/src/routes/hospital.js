@@ -86,6 +86,70 @@ r.get('/doctors', async (req, res) => {
   res.json(rows);
 });
 
+// Hospital-admin view of a doctor's workspace (dashboard, appointments, recent consultations).
+r.get('/doctors/:doctorId/dashboard', async (req, res) => {
+  const h = req.user.hospital_id;
+  const doctor = await Doctor.findOne({ id: Number(req.params.doctorId), hospital_id: h }).lean();
+  if (!doctor) throw new HttpError(404, 'Doctor not found at this hospital');
+  const du = await User.findOne({ id: doctor.user_id, role: 'doctor', hospital_id: h }).select('id name email phone status last_login created_at').lean();
+  if (!du) throw new HttpError(404, 'Doctor account not found');
+  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date().toISOString();
+  const monthStart = `${monthKey()}-01`;
+  const start11 = startOfMonthsAgo(11);
+  const hospital = await Hospital.findOne({ id: h }).select('id name city state type code').lean();
+
+  const [activePatients, pendingRequests, encountersThisMonth, todayAppointments, emergencyAccesses, assignedPatients, pendingTests] = await Promise.all([
+    Consent.distinct('patient_id', { doctor_id: doctor.id, status: 'approved', $or: [{ expires_at: null }, { expires_at: '' }, { expires_at: { $gt: now } }] }),
+    Consent.countDocuments({ doctor_id: doctor.id, status: 'pending' }),
+    Encounter.countDocuments({ doctor_id: doctor.id, date: { $gte: monthStart } }),
+    Appointment.countDocuments({ doctor_id: doctor.id, date: today, status: 'confirmed' }),
+    Consent.countDocuments({ doctor_id: doctor.id, emergency: true }),
+    Assignment.countDocuments({ doctor_id: doctor.id, status: 'active' }),
+    TestRequest.countDocuments({ doctor_id: doctor.id, status: { $in: ['pending', 'in_progress'] } }),
+  ]);
+
+  const apts = await Appointment.find({ doctor_id: doctor.id, status: 'confirmed', date: { $gte: today } }).sort({ date: 1, time: 1 }).limit(8).lean();
+  const aptPatients = await Patient.find({ id: { $in: [...new Set(apts.map((a) => a.patient_id))] } }).lean();
+  const aptUsers = await loadUsers(aptPatients.map((p) => p.user_id));
+  const pMap = new Map(aptPatients.map((p) => [p.id, p]));
+
+  const recent = await Encounter.find({ doctor_id: doctor.id, hospital_id: h }).sort({ date: -1, id: -1 }).limit(6).lean();
+  const recentPatients = await Patient.find({ id: { $in: [...new Set(recent.map((e) => e.patient_id))] } }).lean();
+  const recentUsers = await loadUsers(recentPatients.map((p) => p.user_id));
+  const rpMap = new Map(recentPatients.map((p) => [p.id, p]));
+
+  const activity = await Encounter.aggregate([
+    { $match: { doctor_id: doctor.id, date: { $gte: start11 } } },
+    { $group: { _id: { $substrBytes: ['$date', 0, 7] }, visits: { $sum: 1 } } },
+    { $sort: { _id: 1 } },
+  ]);
+
+  await audit(req, 'DOCTOR_WORKSPACE_VIEWED', { entity: 'doctor', entityId: doctor.id, details: { doctor: du.name }, hospitalId: h });
+
+  res.json({
+    doctor: { ...doctor, name: du.name, email: du.email, phone: du.phone, status: du.status, last_login: du.last_login, user_created_at: du.created_at, hospital },
+    stats: {
+      activePatients: activePatients.length,
+      pendingRequests,
+      encountersThisMonth,
+      todayAppointments,
+      emergencyAccesses,
+      assignedPatients,
+      pendingTests,
+    },
+    appointments: apts.map((a) => {
+      const p = pMap.get(a.patient_id);
+      return { ...a, patient_name: p ? aptUsers.get(p.user_id)?.name ?? null : null, health_id: p?.health_id ?? null };
+    }),
+    recentEncounters: recent.map((e) => {
+      const p = rpMap.get(e.patient_id);
+      return { id: e.id, date: e.date, type: e.type, diagnosis: e.diagnosis, patient_id: e.patient_id, patient_name: p ? recentUsers.get(p.user_id)?.name ?? null : null, health_id: p?.health_id ?? null };
+    }),
+    activity: activity.map((a) => ({ month: a._id, visits: a.visits })),
+  });
+});
+
 r.post('/doctors', async (req, res) => {
   const data = z.object({
     name: z.string().trim().min(2), email: z.string().trim().toLowerCase().email(), phone: z.string().trim().min(8),

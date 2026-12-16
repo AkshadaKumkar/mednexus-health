@@ -25,13 +25,13 @@ export default function AISummary({ patientId, compact = false }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patientId]);
 
-  const riskTone = { High: 'from-rose-500 to-orange-500', Moderate: 'from-amber-400 to-orange-400', Low: 'from-emerald-500 to-teal-500' };
+  const riskTone = { High: 'from-rose-500 to-orange-500', Moderate: 'from-amber-400 to-orange-400', Low: 'bg-emerald-500' };
 
   return (
     <div className="card overflow-hidden">
-      <div className="flex items-center justify-between border-b border-violet-100 bg-gradient-to-r from-violet-50 via-sky-50 to-teal-50 px-5 py-3.5">
+      <div className="flex items-center justify-between border-b border-slate-100 bg-blue-50/70 px-5 py-3.5">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-sky-500 text-white"><Sparkles className="h-4 w-4" /></div>
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white"><Sparkles className="h-4 w-4" /></div>
           <div>
             <p className="text-sm font-semibold text-slate-900">AI Clinical Summary</p>
             <p className="text-[11px] text-slate-500">{s ? s.engine : 'Generating…'} · decision support only</p>

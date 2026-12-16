@@ -24,7 +24,7 @@ export default function Register() {
   const setTab = (id) => setParams({ tab: id }, { replace: true });
   const [done, setDone] = useState(null);
   return (
-    <AuthShell wide title="Create your account" subtitle="Join the MedNexus connected-care network">
+    <AuthShell wide authPage="register" title="Create your account" subtitle="Join the MedNexus connected-care network">
       {done ? (
         <div className="card p-8 text-center">
           <CheckCircle2 className="mx-auto h-14 w-14 text-teal-500" />

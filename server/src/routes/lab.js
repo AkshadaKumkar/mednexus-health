@@ -2,7 +2,7 @@ import { Router } from 'express';
 import path from 'node:path';
 import multer from 'multer';
 import { z } from 'zod';
-import { Patient, Lab, Document, TestRequest, Laboratory, LAB_SERVICES, insert, update } from '../db.js';
+import { Patient, Lab, Document, Blob, TestRequest, Laboratory, LAB_SERVICES, insert, update } from '../db.js';
 import { writeEncryptedBlob } from '../files.js';
 import { authenticate, requireRole, HttpError } from '../auth.js';
 import { audit } from '../audit.js';
@@ -154,6 +154,40 @@ function flagFor(row) {
   return 'normal';
 }
 
+const myLabId = (req) => req.user.lab_id ?? req.user.lab?.id;
+
+async function findOwnReport(req, id) {
+  const labId = myLabId(req);
+  if (!labId) throw new HttpError(403, 'Lab profile not linked to this account');
+  const doc = await Document.findOne({ id: Number(id), lab_id: labId }).lean();
+  if (!doc) throw new HttpError(404, 'Report not found or does not belong to your lab');
+  return doc;
+}
+
+const serializeTest = (t) => ({
+  test_name: t.test_name, value: t.value, unit: t.unit, ref_low: t.ref_low, ref_high: t.ref_high, flag: t.flag,
+});
+
+function legacyTestFilter(doc) {
+  return { patient_id: doc.patient_id, added_by: doc.uploaded_by, date: doc.doc_date, document_id: { $exists: false } };
+}
+
+async function testsForDoc(doc) {
+  const linked = await Lab.find({ document_id: doc.id }).sort({ id: 1 }).lean();
+  if (linked.length) return linked;
+  // Legacy reports uploaded before document_id was stored on Lab rows.
+  return Lab.find(legacyTestFilter(doc)).sort({ id: 1 }).lean();
+}
+
+function parseTests(raw) {
+  try {
+    return z.array(testRow).max(40).parse(JSON.parse(raw || '[]'));
+  } catch (e) {
+    if (e instanceof SyntaxError) throw new HttpError(400, 'Test results must be valid JSON');
+    throw e;
+  }
+}
+
 // ---------- Upload a lab report straight into the patient's profile ----------
 r.post('/upload', upload.single('file'), async (req, res) => {
   if (!req.file) throw new HttpError(400, 'Report file is required');
@@ -165,12 +199,7 @@ r.post('/upload', upload.single('file'), async (req, res) => {
     test_type: z.string().trim().max(40).optional().nullable().or(z.literal('').transform(() => null)),
     test_request_id: z.coerce.number().int().positive().optional().nullable().or(z.literal('').transform(() => null)),
   }).parse(req.body);
-  let rows = [];
-  try { rows = z.array(testRow).max(40).parse(JSON.parse(meta.tests || '[]')); }
-  catch (e) {
-    if (e instanceof SyntaxError) throw new HttpError(400, 'Test results must be valid JSON');
-    throw e;
-  }
+  const rows = parseTests(meta.tests);
 
   const pid = await resolvePatientId(meta.q);
   const lab = req.user.lab;
@@ -203,6 +232,7 @@ r.post('/upload', upload.single('file'), async (req, res) => {
   for (const row of rows) {
     await insert(Lab, {
       patient_id: pid, added_by: req.user.id, hospital_id: null, verified: true,
+      document_id: docId,
       test_name: row.test_name, value: row.value, unit: row.unit ?? null,
       ref_low: row.ref_low ?? null, ref_high: row.ref_high ?? null,
       flag: flagFor(row), date: day,
@@ -230,14 +260,134 @@ r.post('/upload', upload.single('file'), async (req, res) => {
 
 // ---------- Reports uploaded by this lab ----------
 r.get('/reports', async (req, res) => {
-  const list = await Document.find({ lab_id: req.user.lab_id }).sort({ created_at: -1 }).limit(200).lean();
+  const list = await Document.find({ lab_id: myLabId(req) }).sort({ created_at: -1 }).limit(200).lean();
   const map = await loadPatients([...new Set(list.map((d) => d.patient_id))]);
+  const ids = list.map((d) => d.id);
+  const linked = await Lab.find({ document_id: { $in: ids } }).sort({ id: 1 }).lean();
+  const testsByDoc = new Map();
+  for (const t of linked) {
+    if (!testsByDoc.has(t.document_id)) testsByDoc.set(t.document_id, []);
+    testsByDoc.get(t.document_id).push(t);
+  }
+  for (const d of list) {
+    if (testsByDoc.has(d.id)) continue;
+    const legacy = await Lab.find(legacyTestFilter(d)).sort({ id: 1 }).lean();
+    if (legacy.length) testsByDoc.set(d.id, legacy);
+  }
+  const requests = await TestRequest.find({ report_document_id: { $in: ids } }).select('id report_document_id test_type status').lean();
+  const reqMap = new Map(requests.map((t) => [t.report_document_id, t]));
   res.json(list.map((d) => ({
     id: d.id, title: d.title, doc_date: d.doc_date, created_at: d.created_at, size: d.size, mime: d.mime,
     sha256: d.sha256, patient_id: d.patient_id,
     patient_name: map.get(d.patient_id)?.name ?? null,
     health_id: map.get(d.patient_id)?.health_id ?? null,
+    tests: (testsByDoc.get(d.id) || []).map(serializeTest),
+    test_type: reqMap.get(d.id)?.test_type ?? null,
+    request_id: reqMap.get(d.id)?.id ?? null,
   })));
+});
+
+// ---------- Edit / replace a report uploaded by this lab ----------
+r.patch('/reports/:id', upload.single('file'), async (req, res) => {
+  const doc = await findOwnReport(req, req.params.id);
+  const meta = z.object({
+    title: z.string().trim().min(2).max(150).optional(),
+    doc_date: date,
+    tests: z.string().optional(),
+  }).parse(req.body);
+  const wantsTests = meta.tests !== undefined;
+  const rows = wantsTests ? parseTests(meta.tests) : null;
+  if (meta.title === undefined && meta.doc_date === undefined && !wantsTests && !req.file) {
+    throw new HttpError(400, 'Nothing to update');
+  }
+
+  const patch = {};
+  if (meta.title !== undefined) patch.title = meta.title;
+  if (meta.doc_date !== undefined) patch.doc_date = meta.doc_date;
+  if (req.file) {
+    const { data, iv, tag } = encrypt(req.file.buffer);
+    const storageName = `${Date.now()}-${randomToken(9)}.enc`;
+    await writeEncryptedBlob(storageName, data);
+    patch.storage_name = storageName;
+    patch.iv = iv;
+    patch.tag = tag;
+    patch.sha256 = sha256(req.file.buffer);
+    patch.filename = path.basename(req.file.originalname).slice(0, 200);
+    patch.mime = req.file.mimetype;
+    patch.size = req.file.size;
+    patch.verified = true;
+    patch.verified_by = req.user.id;
+  }
+  if (Object.keys(patch).length) await update(Document, doc.id, patch);
+  if (req.file && doc.storage_name && doc.storage_name !== patch.storage_name) {
+    await Blob.deleteOne({ storage_name: doc.storage_name }).catch(() => {});
+  }
+
+  const newDate = meta.doc_date !== undefined ? meta.doc_date : doc.doc_date;
+  const resultDate = newDate || new Date().toISOString().slice(0, 10);
+  if (wantsTests) {
+    await Lab.deleteMany({ $or: [{ document_id: doc.id }, legacyTestFilter(doc)] });
+    for (const row of rows) {
+      await insert(Lab, {
+        patient_id: doc.patient_id, added_by: req.user.id, hospital_id: null, verified: true,
+        document_id: doc.id,
+        test_name: row.test_name, value: row.value, unit: row.unit ?? null,
+        ref_low: row.ref_low ?? null, ref_high: row.ref_high ?? null,
+        flag: flagFor(row), date: resultDate,
+      });
+    }
+  } else if (meta.doc_date !== undefined) {
+    await Lab.updateMany({ $or: [{ document_id: doc.id }, legacyTestFilter(doc)] }, { $set: { date: meta.doc_date } });
+  }
+
+  const request = await TestRequest.findOne({ report_document_id: doc.id }).select('id').lean();
+  if (request) await update(TestRequest, request.id, { updated_at: new Date().toISOString() });
+
+  const title = patch.title ?? doc.title;
+  await audit(req, 'LAB_REPORT_UPDATED', {
+    entity: 'document', entityId: doc.id, patientId: doc.patient_id,
+    details: { title, previous_title: doc.title, replaced_file: !!req.file, tests: wantsTests ? rows.length : undefined, lab: req.user.name },
+  });
+  const p = await Patient.findOne({ id: doc.patient_id }).select('user_id').lean();
+  await notify(p?.user_id, {
+    type: 'info', title: 'Lab report updated',
+    body: `${req.user.name} updated "${title}"${req.file ? ' (replacement file attached)' : ''} on your profile.`,
+    link: '/patient/records',
+  });
+  res.json({ ok: true, id: doc.id, title, doc_date: newDate ?? null, tests: wantsTests ? rows.length : undefined, replaced_file: !!req.file });
+});
+
+// ---------- Delete a report uploaded by this lab ----------
+r.delete('/reports/:id', async (req, res) => {
+  const doc = await findOwnReport(req, req.params.id);
+  await Lab.deleteMany({ $or: [{ document_id: doc.id }, legacyTestFilter(doc)] });
+  await Document.deleteOne({ id: doc.id });
+  if (doc.storage_name) await Blob.deleteOne({ storage_name: doc.storage_name }).catch(() => {});
+
+  const request = await TestRequest.findOne({ report_document_id: doc.id }).lean();
+  if (request && request.status === 'completed') {
+    await update(TestRequest, request.id, {
+      status: 'in_progress', lab_id: myLabId(req), report_document_id: null, updated_at: new Date().toISOString(),
+    });
+    await audit(req, 'TEST_REOPENED', {
+      entity: 'test_request', entityId: request.id, patientId: doc.patient_id,
+      details: { test_type: request.test_type, reason: 'lab_report_deleted', report_document_id: doc.id },
+    });
+  } else if (request) {
+    await update(TestRequest, request.id, { report_document_id: null, updated_at: new Date().toISOString() });
+  }
+
+  await audit(req, 'LAB_REPORT_DELETED', {
+    entity: 'document', entityId: doc.id, patientId: doc.patient_id,
+    details: { title: doc.title, sha256: doc.sha256, lab: req.user.name, reopened_test_id: request?.id ?? null },
+  });
+  const p = await Patient.findOne({ id: doc.patient_id }).select('user_id').lean();
+  await notify(p?.user_id, {
+    type: 'warning', title: 'Lab report removed',
+    body: `${req.user.name} removed "${doc.title}" from your profile${request ? '. The linked test is open again so a corrected report can be uploaded.' : '.'}`,
+    link: '/patient/records',
+  });
+  res.json({ ok: true, id: doc.id, deleted: true });
 });
 
 export default r;

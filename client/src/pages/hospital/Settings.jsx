@@ -56,7 +56,7 @@ export default function HospitalSettings() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card space-y-4 p-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-teal-500 text-white"><Building2 className="h-5 w-5" /></div>
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white"><Building2 className="h-5 w-5" /></div>
             <div>
               <p className="font-bold text-slate-900">{data.name}</p>
               <p className="text-xs text-slate-500">{data.type}</p>

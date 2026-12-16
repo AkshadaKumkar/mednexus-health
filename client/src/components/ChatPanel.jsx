@@ -32,8 +32,8 @@ export default function ChatPanel({ endpoint, title = 'AI Assistant', subtitle, 
 
   return (
     <div className={clsx('card flex flex-col overflow-hidden', className)}>
-      <div className="flex items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-violet-50 to-sky-50 px-5 py-3.5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-sky-500 text-white"><Sparkles className="h-4 w-4" /></div>
+      <div className="flex items-center gap-3 border-b border-slate-100 bg-blue-50/70 px-5 py-3.5">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white"><Sparkles className="h-4 w-4" /></div>
         <div>
           <p className="text-sm font-semibold text-slate-900">{title}</p>
           {subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}

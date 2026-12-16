@@ -203,6 +203,7 @@ export const Procedure = mongoose.model('Procedure', schema({
 export const Lab = mongoose.model('Lab', schema({
   ...recordFields,
   encounter_id: Number,
+  document_id: { type: Number, index: true },
   test_name: String, value: Number, value_text: String, unit: String,
   ref_low: Number, ref_high: Number,
   flag: { type: String, default: 'normal' },

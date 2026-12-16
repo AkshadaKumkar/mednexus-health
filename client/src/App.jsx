@@ -33,6 +33,7 @@ const HospitalDoctors = lazy(() => import('./pages/hospital/Doctors'));
 const HospitalPatients = lazy(() => import('./pages/hospital/Patients'));
 const HospitalAppointments = lazy(() => import('./pages/hospital/Appointments'));
 const HospitalScan = lazy(() => import('./pages/hospital/ScanAssign'));
+const HospitalDoctorDashboard = lazy(() => import('./pages/hospital/DoctorDashboard'));
 const HospitalSettings = lazy(() => import('./pages/hospital/Settings'));
 const AuditLog = lazy(() => import('./pages/shared/AuditLog'));
 
@@ -97,6 +98,7 @@ export default function App() {
         <Route path="/hospital" element={<Guard roles={['hospital_admin']}><HospitalDashboard /></Guard>} />
         <Route path="/hospital/scan" element={<Guard roles={['hospital_admin']}><HospitalScan /></Guard>} />
         <Route path="/hospital/doctors" element={<Guard roles={['hospital_admin']}><HospitalDoctors /></Guard>} />
+        <Route path="/hospital/doctor-dashboard" element={<Guard roles={['hospital_admin']}><HospitalDoctorDashboard /></Guard>} />
         <Route path="/hospital/patients" element={<Guard roles={['hospital_admin']}><HospitalPatients /></Guard>} />
         <Route path="/hospital/appointments" element={<Guard roles={['hospital_admin']}><HospitalAppointments /></Guard>} />
         <Route path="/hospital/settings" element={<Guard roles={['hospital_admin']}><HospitalSettings /></Guard>} />

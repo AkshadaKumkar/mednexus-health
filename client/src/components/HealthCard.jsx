@@ -54,9 +54,9 @@ export default function HealthCard({ patient, showActions = true, sides = 'both'
 
 function FrontSide({ patient }) {
   return (
-    <div className="relative mx-auto aspect-[1.586] w-full max-w-lg overflow-hidden rounded-3xl bg-gradient-to-br from-sky-700 via-sky-700 to-teal-700 p-6 text-white shadow-2xl shadow-sky-900/30">
+    <div className="relative mx-auto aspect-[1.586] w-full max-w-lg overflow-hidden rounded-3xl bg-blue-700 p-6 text-white shadow-2xl shadow-blue-900/30">
       <div className="absolute -top-20 -right-16 h-64 w-64 rounded-full bg-white/10" />
-      <div className="absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-teal-400/10" />
+      <div className="absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-blue-400/10" />
       <div className="relative flex h-full flex-col">
         <div className="flex items-start justify-between">
           <div>
@@ -90,9 +90,9 @@ function FrontSide({ patient }) {
 
 function BackSide({ patient }) {
   return (
-    <div className="relative mx-auto aspect-[1.586] w-full max-w-lg overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-sky-950 to-teal-900 p-5 text-white shadow-2xl shadow-slate-900/30">
-      <div className="absolute -top-24 -right-20 h-64 w-64 rounded-full bg-teal-400/10" />
-      <div className="absolute -bottom-24 -left-16 h-56 w-56 rounded-full bg-sky-400/10" />
+    <div className="relative mx-auto aspect-[1.586] w-full max-w-lg overflow-hidden rounded-3xl bg-slate-900 p-5 text-white shadow-2xl shadow-slate-900/30">
+      <div className="absolute -top-24 -right-20 h-64 w-64 rounded-full bg-blue-400/10" />
+      <div className="absolute -bottom-24 -left-16 h-56 w-56 rounded-full bg-blue-400/10" />
       <div className="relative flex h-full flex-col">
         <div className="flex items-start justify-between">
           <div>

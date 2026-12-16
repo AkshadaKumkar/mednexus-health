@@ -4,7 +4,7 @@ import { Building2, Stethoscope, UserCheck, Users, ClipboardList, CalendarClock,
 import { useFetch } from '../../lib/utils';
 import { PageHeader, PageLoader, Stat, Empty, Badge } from '../../components/ui';
 
-export const COLORS = ['#0ea5e9', '#14b8a6', '#8b5cf6', '#f59e0b', '#f43f5e', '#64748b', '#22c55e'];
+export const COLORS = ['#2563eb', '#3b82f6', '#60a5fa', '#1d4ed8', '#f59e0b', '#8b5cf6', '#64748b'];
 
 export default function HospitalDashboard() {
   const { data } = useFetch('/hospital/dashboard');
@@ -22,21 +22,21 @@ export default function HospitalDashboard() {
         <Stat label="Appointment requests" value={stats.pendingAppointments} icon={CalendarClock} tone="amber" />
         <Stat label="Break-glass events" value={stats.emergencyAccesses} icon={Siren} tone="rose" />
       </div>
-      <div className="grid gap-6 xl:grid-cols-3">
-        <div className="card p-5 xl:col-span-2">
-          <h3 className="mb-4 font-semibold text-slate-900">Visits per month</h3>
-          {data.visitsByMonth.length ? (
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={data.visitsByMonth} margin={{ left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="month" fontSize={11} />
-                <YAxis allowDecimals={false} fontSize={11} />
-                <Tooltip cursor={{ fill: '#f1f5f9' }} />
-                <Bar dataKey="visits" fill="#0ea5e9" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : <Empty title="No visits yet" />}
-        </div>
+      <div className="card p-5">
+        <h3 className="mb-4 font-semibold text-slate-900">Visits per month</h3>
+        {data.visitsByMonth.length ? (
+          <ResponsiveContainer width="100%" height={300}>
+            <BarChart data={data.visitsByMonth} margin={{ left: -20 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+              <XAxis dataKey="month" fontSize={11} />
+              <YAxis allowDecimals={false} fontSize={11} />
+              <Tooltip cursor={{ fill: '#eff6ff' }} />
+              <Bar dataKey="visits" fill="#2563eb" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        ) : <Empty title="No visits yet" />}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
         <div className="card p-5">
           <h3 className="mb-4 font-semibold text-slate-900">Visit types</h3>
           {data.visitsByType.length ? (
@@ -51,23 +51,23 @@ export default function HospitalDashboard() {
             </ResponsiveContainer>
           ) : <Empty title="No data" />}
         </div>
-      </div>
-      <div className="card p-5">
-        <h3 className="mb-4 font-semibold text-slate-900">Top diagnoses</h3>
-        {data.topDiagnoses.length ? (
-          <div className="space-y-3">
-            {data.topDiagnoses.map((d, i) => {
-              const max = data.topDiagnoses[0].value;
-              return (
-                <div key={d.name} className="flex items-center gap-3">
-                  <span className="w-56 truncate text-sm text-slate-700">{d.name}</span>
-                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${(d.value / max) * 100}%`, background: COLORS[i % COLORS.length] }} /></div>
-                  <Badge>{d.value}</Badge>
-                </div>
-              );
-            })}
-          </div>
-        ) : <Empty title="No diagnoses recorded" />}
+        <div className="card p-5">
+          <h3 className="mb-4 font-semibold text-slate-900">Top diagnoses</h3>
+          {data.topDiagnoses.length ? (
+            <div className="space-y-3">
+              {data.topDiagnoses.map((d, i) => {
+                const max = data.topDiagnoses[0].value;
+                return (
+                  <div key={d.name} className="flex items-center gap-3">
+                    <span className="w-40 truncate text-sm text-slate-700 sm:w-56">{d.name}</span>
+                    <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${(d.value / max) * 100}%`, background: COLORS[i % COLORS.length] }} /></div>
+                    <Badge>{d.value}</Badge>
+                  </div>
+                );
+              })}
+            </div>
+          ) : <Empty title="No diagnoses recorded" />}
+        </div>
       </div>
     </div>
   );
