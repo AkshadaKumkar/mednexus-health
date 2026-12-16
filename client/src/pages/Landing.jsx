@@ -179,7 +179,7 @@ export default function Landing() {
               <div key={r.id} className="group flex flex-col overflow-hidden rounded-3xl border-2 border-blue-100 bg-white shadow-lg shadow-blue-100/60 transition duration-300 hover:-translate-y-1.5 hover:border-blue-300 hover:shadow-xl hover:shadow-blue-100">
                 <div className="relative h-48 overflow-hidden bg-blue-100">
                   <img src={r.image} alt={r.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-blue-950/50 via-transparent to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-blue-400/25 via-transparent to-transparent" />
                   <span className="absolute top-4 left-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-blue-600 shadow-lg">
                     <r.icon className="h-5 w-5" />
                   </span>
@@ -247,28 +247,28 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="insights" className="scroll-mt-24 bg-blue-950 py-16 text-white sm:py-20">
+      <section id="insights" className="scroll-mt-24 bg-blue-50 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="inline-flex items-center gap-1.5 text-sm font-bold tracking-wider text-blue-300 uppercase"><Sparkles className="h-4 w-4" /> Health Insights</p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Discover the Newest Wellness Articles</h2>
-            <p className="mt-4 text-blue-200">Practical, jargon-free guidance on everyday health, nutrition and keeping your medical records organised.</p>
+            <p className="inline-flex items-center gap-1.5 text-sm font-bold tracking-wider text-blue-600 uppercase"><Sparkles className="h-4 w-4" /> Health Insights</p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Discover the Newest Wellness Articles</h2>
+            <p className="mt-4 text-slate-600">Practical, jargon-free guidance on everyday health, nutrition and keeping your medical records organised.</p>
           </div>
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {ARTICLES.map((a) => (
-              <article key={a.id} className="group flex flex-col overflow-hidden rounded-2xl bg-white/5 ring-1 ring-white/10 transition duration-300 hover:-translate-y-1 hover:bg-white/10">
+              <article key={a.id} className="group flex flex-col overflow-hidden rounded-2xl border border-blue-100 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-blue-200 hover:shadow-xl hover:shadow-blue-100/70">
                 <div className="relative h-44 overflow-hidden">
                   <img src={a.image} alt={a.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" />
                   <span className="absolute top-3 left-3 rounded-full bg-blue-600 px-3 py-1 text-[11px] font-bold text-white">{a.category}</span>
                 </div>
                 <div className="flex flex-1 flex-col p-5">
-                  <p className="text-xs font-medium text-blue-300">{a.readTime}</p>
-                  <h3 className="mt-2 text-lg leading-snug font-bold">{a.title}</h3>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-blue-100/80">{a.excerpt}</p>
+                  <p className="text-xs font-medium text-blue-600">{a.readTime}</p>
+                  <h3 className="mt-2 text-lg leading-snug font-bold text-slate-900">{a.title}</h3>
+                  <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-600">{a.excerpt}</p>
                   <button
                     type="button"
                     onClick={() => setArticle(a)}
-                    className="mt-4 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-blue-200 transition hover:text-white"
+                    className="mt-4 inline-flex items-center gap-1.5 self-start text-sm font-semibold text-blue-700 transition hover:text-blue-800"
                   >
                     Read article <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
                   </button>
@@ -356,13 +356,13 @@ export default function Landing() {
 function HeroVisual() {
   return (
     <div className="relative mx-auto w-full max-w-[520px] px-3 pb-10 sm:px-6 lg:pb-6">
-      <div className="relative overflow-hidden rounded-[2rem] bg-blue-100 shadow-2xl shadow-blue-900/20 ring-1 ring-blue-200">
+      <div className="relative overflow-hidden rounded-[2rem] bg-blue-100 shadow-2xl shadow-blue-200/70 ring-1 ring-blue-200">
         <img
           src="/images/hero-doctor.jpg"
           alt="Doctor reviewing a patient's digital health record"
           className="h-[420px] w-full object-cover object-top transition duration-700 hover:scale-[1.03] sm:h-[540px]"
         />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-blue-950/55 via-transparent to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-blue-400/25 via-transparent to-transparent" />
         <div className="absolute right-4 bottom-4 left-4 rounded-2xl bg-white/95 p-4 shadow-lg backdrop-blur sm:hidden">
           <p className="flex items-center gap-2 text-sm font-bold text-slate-900"><HeartPulse className="h-4 w-4 text-blue-600" /> Rahul Sharma</p>
           <p className="mt-0.5 font-mono text-xs text-blue-700">MNX-5413-1236-1176 · B+ · Male</p>

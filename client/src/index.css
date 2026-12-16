@@ -8,10 +8,10 @@
   --color-brand-200: #bfdbfe;
   --color-brand-500: #3b82f6;
   --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
-  --color-brand-900: #1e3a8a;
+  --color-brand-700: #2563eb;
+  --color-brand-900: #1d4ed8;
 
-  /* Professional blue palette: sky and teal accents resolve to blue across the app. */
+  /* Light blue palette: sky and teal accents resolve to blue across the app. */
   --color-sky-50: #eff6ff;
   --color-sky-100: #dbeafe;
   --color-sky-200: #bfdbfe;
@@ -19,10 +19,10 @@
   --color-sky-400: #60a5fa;
   --color-sky-500: #3b82f6;
   --color-sky-600: #2563eb;
-  --color-sky-700: #1d4ed8;
-  --color-sky-800: #1e40af;
-  --color-sky-900: #1e3a8a;
-  --color-sky-950: #172554;
+  --color-sky-700: #2563eb;
+  --color-sky-800: #1d4ed8;
+  --color-sky-900: #1e40af;
+  --color-sky-950: #1e3a8a;
 
   --color-teal-50: #eff6ff;
   --color-teal-100: #dbeafe;
@@ -31,10 +31,10 @@
   --color-teal-400: #60a5fa;
   --color-teal-500: #3b82f6;
   --color-teal-600: #2563eb;
-  --color-teal-700: #1d4ed8;
-  --color-teal-800: #1e40af;
-  --color-teal-900: #1e3a8a;
-  --color-teal-950: #172554;
+  --color-teal-700: #2563eb;
+  --color-teal-800: #1d4ed8;
+  --color-teal-900: #1e40af;
+  --color-teal-950: #1e3a8a;
 }
 
 html {

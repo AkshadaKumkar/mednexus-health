@@ -138,20 +138,20 @@ export function AuthShell({ title, subtitle, children, wide, authPage = 'login' 
       </header>
 
       <div className="flex flex-1">
-        <aside className="relative hidden w-[42%] flex-col justify-between overflow-hidden bg-gradient-to-br from-blue-950 via-blue-900 to-blue-800 p-10 text-white lg:flex xl:p-12">
-          <div className="pointer-events-none absolute -top-32 -right-32 h-96 w-96 rounded-full bg-blue-500/25 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-blue-400/20 blur-3xl" />
-          <div className="relative"><Logo light /></div>
+        <aside className="relative hidden w-[42%] flex-col justify-between overflow-hidden bg-gradient-to-br from-sky-100 via-blue-50 to-blue-100 p-10 text-slate-800 lg:flex xl:p-12">
+          <div className="pointer-events-none absolute -top-32 -right-32 h-96 w-96 rounded-full bg-blue-200/60 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-sky-200/60 blur-3xl" />
+          <div className="relative"><Logo /></div>
           <div className="relative">
             <img
               src="/images/hero-doctor.jpg"
               alt="Doctor using MedNexus health records"
-              className="mb-8 h-60 w-full max-w-md rounded-2xl object-cover object-top shadow-2xl shadow-blue-950/50 ring-1 ring-white/20 xl:h-72"
+              className="mb-8 h-60 w-full max-w-md rounded-2xl object-cover object-top shadow-2xl shadow-blue-200/70 ring-1 ring-blue-100 xl:h-72"
             />
-            <h2 className="text-3xl leading-tight font-extrabold xl:text-4xl">Your health history,<br />connected and protected.</h2>
-            <p className="mt-4 max-w-md text-blue-100">One secure health record across every hospital and lab.</p>
+            <h2 className="text-3xl leading-tight font-extrabold text-slate-900 xl:text-4xl">Your health history,<br />connected and protected.</h2>
+            <p className="mt-4 max-w-md text-slate-600">One secure health record across every hospital and lab.</p>
           </div>
-          <p className="relative text-xs text-blue-300">© {new Date().getFullYear()} MedNexus Health Network</p>
+          <p className="relative text-xs text-slate-500">© {new Date().getFullYear()} MedNexus Health Network</p>
         </aside>
 
         <div className="flex flex-1 justify-center overflow-y-auto px-5 py-10 sm:px-8">

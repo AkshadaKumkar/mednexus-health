@@ -60,9 +60,9 @@ export default function Layout() {
   const items = NAV[user.role] || [];
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-slate-900 text-slate-300">
+    <div className="flex h-full flex-col border-r border-blue-100 bg-blue-50 text-slate-600">
       <div className="flex h-16 shrink-0 items-center px-5">
-        <Logo light to={items[0]?.to} />
+        <Logo to={items[0]?.to} />
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-2 scrollbar-thin">
         {items.map((n) => (
@@ -71,7 +71,7 @@ export default function Layout() {
             to={n.to}
             end={n.end}
             className={({ isActive }) =>
-              clsx('flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition', isActive ? 'bg-blue-600 text-white shadow' : 'hover:bg-white/5 hover:text-white')
+              clsx('flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition', isActive ? 'bg-blue-600 text-white shadow shadow-blue-200' : 'hover:bg-blue-100 hover:text-blue-800')
             }
           >
             <n.icon className="h-[18px] w-[18px]" />
@@ -79,26 +79,26 @@ export default function Layout() {
           </NavLink>
         ))}
       </nav>
-      <div className="mx-3 mb-3 shrink-0 rounded-xl bg-white/5 p-3 ring-1 ring-white/10">
+      <div className="mx-3 mb-3 shrink-0 rounded-xl bg-white p-3 shadow-sm ring-1 ring-blue-100">
         <div className="flex items-center gap-3">
           <Avatar name={user.name} className="h-9 w-9 text-xs" />
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold tracking-widest text-blue-300/90 uppercase">{ROLE_LABEL[user.role]}</p>
-            <p className="truncate text-sm font-semibold text-white">{user.role === 'doctor' ? `Dr. ${user.name}` : user.name}</p>
+            <p className="text-[10px] font-semibold tracking-widest text-blue-600 uppercase">{ROLE_LABEL[user.role]}</p>
+            <p className="truncate text-sm font-semibold text-slate-900">{user.role === 'doctor' ? `Dr. ${user.name}` : user.name}</p>
           </div>
         </div>
-        <div className="mt-2 space-y-0.5 border-t border-white/10 pt-2">
-          {user.email && <p className="truncate text-xs text-slate-400">{user.email}</p>}
-          {user.hospital && <p className="truncate text-xs text-slate-400">{user.hospital.name}</p>}
-          {user.lab && <p className="truncate text-xs text-slate-400">{user.lab.city} · {user.lab.code}</p>}
-          {user.patient && <p className="font-mono text-xs text-blue-300">{user.patient.health_id}</p>}
+        <div className="mt-2 space-y-0.5 border-t border-blue-100 pt-2">
+          {user.email && <p className="truncate text-xs text-slate-500">{user.email}</p>}
+          {user.hospital && <p className="truncate text-xs text-slate-500">{user.hospital.name}</p>}
+          {user.lab && <p className="truncate text-xs text-slate-500">{user.lab.city} · {user.lab.code}</p>}
+          {user.patient && <p className="font-mono text-xs text-blue-700">{user.patient.health_id}</p>}
         </div>
       </div>
-      <div className="space-y-1 border-t border-white/10 p-3">
-        <NavLink to="/settings" className={({ isActive }) => clsx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm', isActive ? 'bg-white/10 text-white' : 'hover:bg-white/5 hover:text-white')}>
+      <div className="space-y-1 border-t border-blue-100 p-3">
+        <NavLink to="/settings" className={({ isActive }) => clsx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm', isActive ? 'bg-blue-100 font-semibold text-blue-800' : 'hover:bg-blue-100 hover:text-blue-800')}>
           <Settings className="h-4 w-4" /> Settings
         </NavLink>
-        <button onClick={logout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-rose-500/10 hover:text-rose-300">
+        <button onClick={logout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-rose-50 hover:text-rose-600">
           <LogOut className="h-4 w-4" /> Sign out
         </button>
       </div>

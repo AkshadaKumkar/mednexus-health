@@ -47,9 +47,9 @@ export default function PatientChart({ patientId, role, headerActions }) {
         </Alert>
       )}
       <div className="card overflow-hidden">
-        <div className="flex flex-col gap-4 bg-gradient-to-r from-slate-900 to-slate-800 p-5 text-white md:flex-row md:items-center">
+        <div className="flex flex-col gap-4 bg-gradient-to-r from-sky-100 via-blue-50 to-blue-100 p-5 text-slate-900 md:flex-row md:items-center">
           {p.photo ? (
-            <img src={p.photo} alt={`${p.name} photo`} className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white/40" />
+            <img src={p.photo} alt={`${p.name} photo`} className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white" />
           ) : (
             <Avatar name={p.name} className="h-14 w-14 text-lg" />
           )}
@@ -58,10 +58,10 @@ export default function PatientChart({ patientId, role, headerActions }) {
               <h2 className="text-xl font-bold">{p.name}</h2>
               {rec.allergies.some((a) => a.severity === 'severe') && <Badge tone="red" icon={AlertTriangle}>Severe allergy</Badge>}
             </div>
-            <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-300">
-              <span className="flex items-center gap-1.5 font-mono text-teal-300"><Fingerprint className="h-4 w-4" />{p.health_id}</span>
+            <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
+              <span className="flex items-center gap-1.5 font-mono text-blue-700"><Fingerprint className="h-4 w-4" />{p.health_id}</span>
               <span>{p.age} yrs · {p.gender}</span>
-              <span className="flex items-center gap-1"><Droplet className="h-4 w-4 text-rose-400" />{p.blood_group || '—'}</span>
+              <span className="flex items-center gap-1"><Droplet className="h-4 w-4 text-rose-500" />{p.blood_group || '—'}</span>
               {p.city && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{p.city}</span>}
               {p.weight_kg && <span className="flex items-center gap-1"><Scale className="h-4 w-4" />{p.weight_kg} kg</span>}
               {p.emergency_phone && <span className="flex items-center gap-1"><Phone className="h-4 w-4" />{p.emergency_name} ({p.emergency_relation}) {p.emergency_phone}</span>}
@@ -69,7 +69,7 @@ export default function PatientChart({ patientId, role, headerActions }) {
           </div>
           <div className="no-print flex flex-wrap gap-2">
             {headerActions?.(rec, reload)}
-            <button className="btn btn-sm bg-white/10 text-white hover:bg-white/20" onClick={() => openBlob(`/patients/${patientId}/fhir`, `${p.health_id}-fhir.json`, true).catch((e) => toast.error(e.message))}>
+            <button className="btn btn-sm bg-white text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50" onClick={() => openBlob(`/patients/${patientId}/fhir`, `${p.health_id}-fhir.json`, true).catch((e) => toast.error(e.message))}>
               <Download className="h-3.5 w-3.5" /> FHIR export
             </button>
           </div>
