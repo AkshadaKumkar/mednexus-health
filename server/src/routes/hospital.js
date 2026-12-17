@@ -6,9 +6,10 @@ import multer from 'multer';
 import path from 'node:path';
 import {
   Hospital, User, Doctor, Patient, Encounter, Appointment, Consent, AuditLog, Assignment, Document, TestRequest, HospitalPatient,
+  Condition, Allergy, Medication, Immunization, Procedure, Lab, Review, Notification, Blob,
   HOSPITAL_SERVICES, insert, update,
 } from '../db.js';
-import { authenticate, requireRole, HttpError, getPatientOr404 } from '../auth.js';
+import { authenticate, requireRole, HttpError, getPatientOr404, hospitalHasPatient } from '../auth.js';
 import { audit } from '../audit.js';
 import { notify } from '../events.js';
 import { createPatient, createDoctor } from './auth.js';
@@ -217,14 +218,16 @@ r.get('/patients', async (req, res) => {
     Appointment.distinct('patient_id', { hospital_id: h }),
     HospitalPatient.find({ hospital_id: h }).lean(),
   ]);
-  const scanMap = new Map(scans.map((s) => [s.patient_id, s]));
+  const scanMap = new Map(scans.filter((s) => !s.hidden).map((s) => [s.patient_id, s]));
+  const hiddenIds = scans.filter((s) => s.hidden).map((s) => s.patient_id);
   const patients = await Patient.find({
     $or: [
       { registered_by_hospital: h },
       { id: { $in: encIds } },
       { id: { $in: apptIds } },
-      { id: { $in: scans.map((s) => s.patient_id) } },
+      { id: { $in: scans.filter((s) => !s.hidden).map((s) => s.patient_id) } },
     ],
+    ...(hiddenIds.length ? { id: { $nin: hiddenIds } } : {}),
   }).lean();
   const users = await loadUsers([...new Set(patients.map((p) => p.user_id))]);
   const lastVisits = await lastVisitMap(patients.map((p) => p.id), { hospital_id: h });
@@ -254,6 +257,50 @@ r.get('/patients', async (req, res) => {
   });
   rows.sort((a, b) => String(b.last_scanned_at || b.created_at || '').localeCompare(String(a.last_scanned_at || a.created_at || '')));
   res.json(rows);
+});
+
+// ---------- Remove patient from the hospital's list ----------
+// Patients registered by this hospital are deleted completely; patients only seen or scanned here are hidden from this hospital's list.
+r.delete('/patients/:id', async (req, res) => {
+  const h = req.user.hospital_id;
+  const pid = Number(req.params.id);
+  const p = await Patient.findOne({ id: pid }).lean();
+  if (!p) throw new HttpError(404, 'Patient not found');
+  if (!(await hospitalHasPatient(h, pid))) throw new HttpError(403, 'This patient is not registered or scanned at your hospital');
+
+  if (p.registered_by_hospital === h) {
+    const docs = await Document.find({ patient_id: pid }).select('storage_name').lean();
+    const storageNames = docs.map((d) => d.storage_name).filter(Boolean);
+    await Promise.all([
+      Condition.deleteMany({ patient_id: pid }),
+      Allergy.deleteMany({ patient_id: pid }),
+      Medication.deleteMany({ patient_id: pid }),
+      Immunization.deleteMany({ patient_id: pid }),
+      Procedure.deleteMany({ patient_id: pid }),
+      Lab.deleteMany({ patient_id: pid }),
+      Encounter.deleteMany({ patient_id: pid }),
+      Document.deleteMany({ patient_id: pid }),
+      storageNames.length ? Blob.deleteMany({ storage_name: { $in: storageNames } }) : null,
+      Consent.deleteMany({ patient_id: pid }),
+      Appointment.deleteMany({ patient_id: pid }),
+      Assignment.deleteMany({ patient_id: pid }),
+      TestRequest.deleteMany({ patient_id: pid }),
+      Review.deleteMany({ patient_id: pid }),
+      HospitalPatient.deleteMany({ patient_id: pid }),
+      Notification.deleteMany({ user_id: p.user_id }),
+    ]);
+    await Patient.deleteOne({ id: pid });
+    if (p.user_id) await User.deleteOne({ id: p.user_id });
+    await audit(req, 'PATIENT_DELETED', { entity: 'patient', entityId: pid, patientId: pid, hospitalId: h, details: { healthId: p.health_id, mode: 'full' } });
+    return res.json({ ok: true, mode: 'deleted' });
+  }
+
+  const existing = await HospitalPatient.findOne({ hospital_id: h, patient_id: pid }).lean();
+  if (existing) await update(HospitalPatient, existing.id, { hidden: true });
+  else await insert(HospitalPatient, { hospital_id: h, patient_id: pid, scanned_by: req.user.id, hidden: true, last_scanned_at: new Date().toISOString() });
+  await Assignment.updateMany({ hospital_id: h, patient_id: pid, status: 'active' }, { $set: { status: 'removed', updated_at: new Date().toISOString() } });
+  await audit(req, 'PATIENT_REMOVED', { entity: 'patient', entityId: pid, patientId: pid, hospitalId: h, details: { healthId: p.health_id, mode: 'hidden_from_hospital_list' } });
+  res.json({ ok: true, mode: 'removed' });
 });
 
 // ---------- Emergency (temporary) patient entry ----------
@@ -316,8 +363,8 @@ r.post('/patients/:id/link', async (req, res) => {
 async function rememberHospitalPatient(hospitalId, patientId, userId) {
   const now = new Date().toISOString();
   const existing = await HospitalPatient.findOne({ hospital_id: hospitalId, patient_id: patientId }).lean();
-  if (existing) await update(HospitalPatient, existing.id, { last_scanned_at: now, scanned_by: userId });
-  else await insert(HospitalPatient, { hospital_id: hospitalId, patient_id: patientId, scanned_by: userId, last_scanned_at: now });
+  if (existing) await update(HospitalPatient, existing.id, { last_scanned_at: now, scanned_by: userId, hidden: false });
+  else await insert(HospitalPatient, { hospital_id: hospitalId, patient_id: patientId, scanned_by: userId, last_scanned_at: now, hidden: false });
 }
 
 r.get('/scan', async (req, res) => {

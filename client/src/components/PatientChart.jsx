@@ -5,7 +5,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import {
   LayoutDashboard, Stethoscope, Pill, AlertTriangle, FlaskConical, Syringe, FileText, Plus, Eye, BadgeCheck, Upload,
   Droplet, Phone, MapPin, Fingerprint, Clock, Building2, Trash2, CircleSlash, CheckCircle2, Download, ShieldAlert, Activity,
-  ClipboardList, Scale, Send, FileCheck2,
+  ClipboardList, Scale, Send, FileCheck2, Pencil,
 } from 'lucide-react';
 import { api, openBlob } from '../lib/api';
 import { useFetch, fmtDate, fileSize, titleCase } from '../lib/utils';
@@ -19,7 +19,8 @@ export default function PatientChart({ patientId, role, headerActions }) {
   const [tab, setTab] = useState('overview');
   const [adding, setAdding] = useState(null);
   const isDoctor = role === 'doctor';
-  const canEdit = isDoctor || role === 'patient';
+  const isClinician = isDoctor || role === 'hospital';
+  const canEdit = isClinician || role === 'patient';
 
   if (loading && !rec) return <PageLoader />;
   if (error) return <Alert tone="red" icon={ShieldAlert} title="Access unavailable">{error.message}</Alert>;
@@ -65,6 +66,7 @@ export default function PatientChart({ patientId, role, headerActions }) {
               <span className="flex items-center gap-1"><Droplet className="h-4 w-4 text-rose-500" />{p.blood_group || '—'}</span>
               {p.city && <span className="flex items-center gap-1"><MapPin className="h-4 w-4" />{p.city}</span>}
               {p.weight_kg && <span className="flex items-center gap-1"><Scale className="h-4 w-4" />{p.weight_kg} kg</span>}
+              {p.phone && <a href={`tel:${p.phone}`} className="flex items-center gap-1 font-semibold text-teal-700 hover:underline"><Phone className="h-4 w-4" />{p.phone}</a>}
               {p.emergency_phone && <span className="flex items-center gap-1"><Phone className="h-4 w-4" />{p.emergency_name} ({p.emergency_relation}) {p.emergency_phone}</span>}
             </div>
           </div>
@@ -114,7 +116,7 @@ export default function PatientChart({ patientId, role, headerActions }) {
               </Section>
             </div>
           )}
-          {tab === 'labs' && <Labs labs={rec.labs} action={isDoctor && addBtn('labs', 'Add result')} patientId={patientId} role={role} reload={reload} />}
+          {tab === 'labs' && <Labs labs={rec.labs} action={isClinician && addBtn('labs', 'Add result')} patientId={patientId} role={role} reload={reload} />}
           {tab === 'tests' && <Tests rec={rec} patientId={patientId} isDoctor={isDoctor} reload={reload} />}
           {tab === 'history' && (
             <div className="space-y-8">
@@ -131,7 +133,7 @@ export default function PatientChart({ patientId, role, headerActions }) {
           {tab === 'docs' && <Documents docs={rec.documents} patientId={patientId} role={role} reload={reload} />}
         </div>
       </div>
-      <AddItemModal open={!!adding} type={adding} onClose={() => setAdding(null)} patientId={patientId} onSaved={reload} isClinician={isDoctor} />
+      <AddItemModal open={!!adding} type={adding} onClose={() => setAdding(null)} patientId={patientId} onSaved={reload} isClinician={isClinician} />
     </div>
   );
 }
@@ -172,9 +174,11 @@ function Provenance({ item }) {
 }
 
 function ItemTable({ rows, cols, type, patientId, role, reload, doctorActions }) {
+  const [editing, setEditing] = useState(null);
+  const isClinician = role === 'doctor' || role === 'hospital';
   if (!rows.length) return <Empty title="No entries" />;
   const del = async (id) => {
-    if (!confirm('Delete this self-reported entry?')) return;
+    if (!confirm(isClinician ? 'Delete this record entry? This cannot be undone.' : 'Delete this self-reported entry?')) return;
     try {
       await api.del(`/patients/${patientId}/items/${type}/${id}`);
       toast.success('Deleted');
@@ -184,24 +188,28 @@ function ItemTable({ rows, cols, type, patientId, role, reload, doctorActions })
     }
   };
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-slate-100">
-        <thead className="bg-slate-50"><tr>{cols.map(([h]) => <th key={h} className="th">{h}</th>)}<th className="th">Source</th><th className="th no-print" /></tr></thead>
-        <tbody className="divide-y divide-slate-100">
-          {rows.map((r) => (
-            <tr key={r.id} className={clsx(r.status && ['resolved', 'stopped', 'completed'].includes(r.status) && 'opacity-60')}>
-              {cols.map(([h, fn]) => <td key={h} className="td">{fn(r)}</td>)}
-              <td className="td"><Provenance item={r} /></td>
-              <td className="td no-print text-right whitespace-nowrap">
-                {role === 'doctor' && !r.verified && <RowBtn icon={BadgeCheck} label="Verify" tone="text-emerald-700 hover:bg-emerald-50" onClick={() => patchItem(patientId, type, r.id, { verify: true }, reload)} />}
-                {role === 'doctor' && doctorActions?.(r)}
-                {role === 'patient' && !r.verified && <RowBtn icon={Trash2} label="Delete" tone="text-rose-600 hover:bg-rose-50" onClick={() => del(r.id)} />}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <div className="overflow-x-auto">
+        <table className="min-w-full divide-y divide-slate-100">
+          <thead className="bg-slate-50"><tr>{cols.map(([h]) => <th key={h} className="th">{h}</th>)}<th className="th">Source</th><th className="th no-print" /></tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((r) => (
+              <tr key={r.id} className={clsx(r.status && ['resolved', 'stopped', 'completed'].includes(r.status) && 'opacity-60')}>
+                {cols.map(([h, fn]) => <td key={h} className="td">{fn(r)}</td>)}
+                <td className="td"><Provenance item={r} /></td>
+                <td className="td no-print text-right whitespace-nowrap">
+                  {isClinician && !r.verified && <RowBtn icon={BadgeCheck} label="Verify" tone="text-emerald-700 hover:bg-emerald-50" onClick={() => patchItem(patientId, type, r.id, { verify: true }, reload)} />}
+                  {isClinician && doctorActions?.(r)}
+                  {isClinician && <RowBtn icon={Pencil} label="Edit" onClick={() => setEditing(r)} />}
+                  {(role === 'hospital' || (role === 'patient' && !r.verified)) && <RowBtn icon={Trash2} label="Delete" tone="text-rose-600 hover:bg-rose-50" onClick={() => del(r.id)} />}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {isClinician && <AddItemModal key={editing?.id || 'new'} open={!!editing} type={type} editing={editing} onClose={() => setEditing(null)} patientId={patientId} onSaved={reload} isClinician />}
+    </>
   );
 }
 
@@ -288,7 +296,7 @@ function Visits({ encounters }) {
               </div>
               <span className="flex items-center gap-1 text-xs text-slate-500"><Clock className="h-3.5 w-3.5" />{fmtDate(e.date)}</span>
             </div>
-            <p className="mt-1 text-xs text-slate-500">Dr. {e.doctor_name} · {e.specialization} · <b>{e.hospital_name}</b></p>
+            <p className="mt-1 text-xs text-slate-500">{e.doctor_name ? `Dr. ${e.doctor_name}${e.specialization ? ` · ${e.specialization}` : ''}` : 'Hospital desk'} · <b>{e.hospital_name || 'MedNexus'}</b></p>
             <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
               <p><span className="text-slate-500">Complaint:</span> {e.chief_complaint}</p>
               {e.symptoms && <p><span className="text-slate-500">Symptoms:</span> {e.symptoms}</p>}
@@ -422,10 +430,14 @@ function Tests({ rec, patientId, isDoctor, reload }) {
 }
 
 export function Documents({ docs, patientId, role, reload }) {
+  const isClinician = role === 'doctor' || role === 'hospital';
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ title: '', category: 'lab_report', doc_date: '' });
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [ef, setEf] = useState({ title: '', category: 'lab_report', doc_date: '' });
+  const [eBusy, setEBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
     if (!file) return toast.error('Choose a file');
@@ -455,12 +467,39 @@ export function Documents({ docs, patientId, role, reload }) {
       toast.error(e.message);
     }
   };
-  const canUpload = role !== 'hospital';
+  const openEdit = (d) => {
+    setEditing(d);
+    setEf({ title: d.title || '', category: d.category || 'other', doc_date: d.doc_date || '' });
+  };
+  const saveEdit = async (e) => {
+    e.preventDefault();
+    setEBusy(true);
+    try {
+      await api.patch(`/documents/${editing.id}`, ef);
+      toast.success('Document updated');
+      setEditing(null);
+      reload();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setEBusy(false);
+    }
+  };
+  const removeDoc = async (d) => {
+    if (!confirm(`Delete document "${d.title}"? This removes the encrypted file permanently.`)) return;
+    try {
+      await api.del(`/documents/${d.id}`);
+      toast.success('Document deleted');
+      reload();
+    } catch (e) {
+      toast.error(e.message);
+    }
+  };
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
         <p className="text-sm text-slate-500">Files are encrypted with AES-256-GCM and integrity-checked (SHA-256) on every access.</p>
-        {canUpload && <button className="btn-primary btn-sm" onClick={() => setOpen(true)}><Upload className="h-3.5 w-3.5" /> Upload</button>}
+        <button className="btn-primary btn-sm" onClick={() => setOpen(true)}><Upload className="h-3.5 w-3.5" /> Upload</button>
       </div>
       {docs.length === 0 ? <Empty title="No documents" text="Upload lab reports, prescriptions, scans or discharge summaries." icon={FileText} /> : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -476,8 +515,10 @@ export function Documents({ docs, patientId, role, reload }) {
               <p className="mt-2 text-xs text-slate-500">By {d.uploaded_by_role === 'doctor' ? 'Dr. ' : ''}{d.uploaded_by_name}{d.hospital_name ? ` · ${d.hospital_name}` : ''}</p>
               <div className="mt-3 flex items-center justify-between">
                 {d.verified ? <Badge tone="green" icon={BadgeCheck}>Verified{d.verified_by_name ? ` · ${d.verified_by_role === 'doctor' ? 'Dr. ' : ''}${d.verified_by_name}` : ''}</Badge> : <Badge tone="amber">Pending verification</Badge>}
-                <div className="flex gap-1">
-                  {role === 'doctor' && !d.verified && <RowBtn icon={BadgeCheck} label="Verify" tone="text-emerald-700 hover:bg-emerald-50" onClick={() => verify(d.id)} />}
+                <div className="flex flex-wrap gap-1">
+                  {isClinician && !d.verified && <RowBtn icon={BadgeCheck} label="Verify" tone="text-emerald-700 hover:bg-emerald-50" onClick={() => verify(d.id)} />}
+                  {isClinician && <RowBtn icon={Pencil} label="Edit" onClick={() => openEdit(d)} />}
+                  {isClinician && <RowBtn icon={Trash2} label="Delete" tone="text-rose-600 hover:bg-rose-50" onClick={() => removeDoc(d)} />}
                   <RowBtn icon={Eye} label="View" tone="text-sky-700 hover:bg-sky-50" onClick={() => openBlob(`/documents/${d.id}`).catch((e) => toast.error(e.message))} />
                 </div>
               </div>
@@ -485,7 +526,7 @@ export function Documents({ docs, patientId, role, reload }) {
           ))}
         </div>
       )}
-      <Modal open={canUpload && open} onClose={() => setOpen(false)} title="Upload medical document">
+      <Modal open={open} onClose={() => setOpen(false)} title="Upload medical document">
         <form onSubmit={submit} className="space-y-4">
           <Field label="Title"><input className="input" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. CBC Report – Apollo Labs" /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -505,6 +546,25 @@ export function Documents({ docs, patientId, role, reload }) {
             <button className="btn-primary" disabled={busy}>{busy ? 'Encrypting…' : 'Upload'}</button>
           </div>
         </form>
+      </Modal>
+      <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit document details" size="sm">
+        {editing && (
+          <form onSubmit={saveEdit} className="space-y-4">
+            <Field label="Title"><input className="input" required value={ef.title} onChange={(e) => setEf({ ...ef, title: e.target.value })} /></Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Category">
+                <select className="input" value={ef.category} onChange={(e) => setEf({ ...ef, category: e.target.value })}>
+                  {['lab_report', 'prescription', 'imaging', 'discharge_summary', 'insurance', 'other'].map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
+                </select>
+              </Field>
+              <Field label="Report date"><input type="date" className="input" value={ef.doc_date} onChange={(e) => setEf({ ...ef, doc_date: e.target.value })} /></Field>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
+              <button className="btn-primary" disabled={eBusy}>{eBusy ? 'Saving…' : 'Save'}</button>
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

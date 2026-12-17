@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ScanLine, Search, Camera, Fingerprint, Droplet, Siren, UserPlus, Link2, Send, History, Users, Eye, CheckCircle2, FileText } from 'lucide-react';
+import { ScanLine, Search, Camera, Fingerprint, Droplet, Siren, UserPlus, Link2, History, Users, Eye, CheckCircle2, FileText, Phone, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useFetch, fmtDate } from '../../lib/utils';
 import { PageHeader, Alert, Avatar, Badge, Modal, Field, Spinner, Table } from '../../components/ui';
@@ -15,9 +15,7 @@ export default function HospitalScan() {
   const [busy, setBusy] = useState(false);
   const [modal, setModal] = useState(null);
   const [filter, setFilter] = useState('');
-  const { data: doctors } = useFetch('/hospital/doctors');
   const { data: patients, reload: reloadPatients } = useFetch('/hospital/patients');
-  const allDoctors = doctors || [];
 
   const lookup = useCallback(async (value) => {
     const v = (value ?? '').trim();
@@ -69,9 +67,16 @@ export default function HospitalScan() {
     return merged.filter((p) => [p.name, p.health_id, p.phone].filter(Boolean).some((v) => String(v).toLowerCase().includes(f)));
   }, [patients, patient, filter]);
 
-  const refreshAfterAssign = (p) => {
-    reloadPatients();
-    if (patient?.id === p.id) lookup(p.health_id);
+  const removePatient = async (p) => {
+    if (!confirm(`Delete patient ${p.name} (${p.health_id})? Records registered by your hospital are removed permanently; patients only scanned here are removed from your list.`)) return;
+    try {
+      const r = await api.del(`/hospital/patients/${p.id}`);
+      toast.success(r.mode === 'deleted' ? 'Patient deleted' : 'Removed from your hospital list');
+      if (patient?.id === p.id) setPatient(null);
+      reloadPatients();
+    } catch (e) {
+      toast.error(e.message);
+    }
   };
 
   return (
@@ -148,14 +153,6 @@ export default function HospitalScan() {
                     ))}
                   </div>
                 )}
-                <div className="rounded-xl border border-slate-200 p-4">
-                  <p className="mb-2 text-sm font-semibold text-slate-800">Assign a doctor</p>
-                  {allDoctors.length === 0 ? (
-                    <p className="text-sm text-slate-500">No doctors at this hospital yet. Add a doctor from the Doctors page first.</p>
-                  ) : (
-                    <AssignForm patient={patient} doctors={allDoctors} onAssigned={() => refreshAfterAssign(patient)} />
-                  )}
-                </div>
                 <div className="flex flex-wrap gap-2">
                   <Link to={`/hospital/patients/${patient.id}`} className="btn-primary"><FileText className="h-4 w-4" /> Open full record</Link>
                   {patient.incomplete && !patient.linked_to && (
@@ -211,21 +208,12 @@ export default function HospitalScan() {
                 </div>
               ),
             },
-            { key: 'phone', label: 'Phone', render: (p) => p.phone || '—' },
-            {
-              key: 'assigned', label: 'Assigned doctors', render: (p) => (
-                p.assigned_doctors?.length ? (
-                  <div className="flex flex-wrap gap-1">
-                    {p.assigned_doctors.map((a) => <Badge key={a.doctor_id} tone="blue">Dr. {a.name}</Badge>)}
-                  </div>
-                ) : <span className="text-xs text-slate-500">Not assigned</span>
-              ),
-            },
+            { key: 'phone', label: 'Phone', render: (p) => (p.phone ? <div className="flex items-center gap-1.5"><span className="font-semibold text-slate-800">{p.phone}</span><a href={`tel:${p.phone}`} className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-teal-200 ring-inset hover:bg-teal-100" aria-label={`Call ${p.name}`}><Phone className="h-3 w-3" /> Call</a></div> : '—') },
             {
               key: 'actions', label: '', className: 'text-right', render: (p) => (
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {allDoctors.length > 0 && <RowAssign patient={p} doctors={allDoctors} onAssigned={() => refreshAfterAssign(p)} />}
                   <Link to={`/hospital/patients/${p.id}`} className="btn-secondary btn-sm"><Eye className="h-3.5 w-3.5" /> View record</Link>
+                  <button type="button" className="btn-ghost btn-sm text-rose-600 hover:bg-rose-50" onClick={() => removePatient(p)} aria-label={`Delete ${p.name}`}><Trash2 className="h-3.5 w-3.5" /> Delete</button>
                 </div>
               ),
             },
@@ -235,79 +223,6 @@ export default function HospitalScan() {
 
       <EmergencyModal open={modal === 'emergency'} onClose={() => setModal(null)} onCreated={(healthId) => { setModal(null); setQ(healthId); setParams({ q: healthId }); }} />
       <LinkModal patient={modal === 'link' ? patient : null} onClose={() => setModal(null)} onLinked={(healthId) => { setModal(null); setQ(healthId); setParams({ q: healthId }); }} />
-    </div>
-  );
-}
-
-function doctorLabel(d) {
-  const duty = d.duty_status === 'on_duty' ? 'on duty' : d.duty_status === 'off_duty' ? 'off duty' : 'available';
-  const status = d.status && d.status !== 'active' ? ` · ${d.status}` : '';
-  return `Dr. ${d.name} — ${d.specialization} (${duty}${status})`;
-}
-
-function AssignForm({ patient, doctors, onAssigned }) {
-  const [doctorId, setDoctorId] = useState('');
-  const [busy, setBusy] = useState(false);
-  const available = doctors.find((d) => d.status === 'active');
-  const chosen = doctorId || available?.id || '';
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!chosen) return toast.error('Select an active doctor first');
-    setBusy(true);
-    try {
-      const r = await api.post('/hospital/assign', { q: patient.health_id, doctor_id: Number(chosen) });
-      toast.success(r.already ? 'Already assigned to this doctor' : `Assigned to Dr. ${r.doctor.name}`);
-      onAssigned();
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
-      <select className="input" value={chosen} onChange={(e) => setDoctorId(e.target.value)}>
-        {!available && <option value="">Select an active doctor…</option>}
-        {doctors.map((d) => <option key={d.id} value={d.id} disabled={d.status !== 'active'}>{doctorLabel(d)}</option>)}
-      </select>
-      <button className="btn-primary shrink-0" disabled={busy || !chosen}><Send className="h-4 w-4" /> {busy ? 'Assigning…' : 'Assign'}</button>
-    </form>
-  );
-}
-
-function RowAssign({ patient, doctors, onAssigned }) {
-  const [doctorId, setDoctorId] = useState('');
-  const [busy, setBusy] = useState(false);
-  const available = doctors.find((d) => d.status === 'active');
-  const submit = async () => {
-    const chosen = doctorId || available?.id;
-    if (!chosen) return toast.error('No active doctor available');
-    setBusy(true);
-    try {
-      const r = await api.post('/hospital/assign', { q: patient.health_id, doctor_id: Number(chosen) });
-      toast.success(r.already ? `Already assigned to Dr. ${r.doctor.name}` : `${patient.name} assigned to Dr. ${r.doctor.name}`);
-      setDoctorId('');
-      onAssigned();
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="flex items-center gap-1.5">
-      <select
-        className="input w-36 py-1.5 text-xs"
-        aria-label={`Assign doctor to ${patient.name}`}
-        value={doctorId}
-        onChange={(e) => setDoctorId(e.target.value)}
-      >
-        <option value="">{available ? 'Choose doctor…' : 'No active doctor'}</option>
-        {doctors.map((d) => <option key={d.id} value={d.id} disabled={d.status !== 'active'}>Dr. {d.name} ({d.specialization}{d.status !== 'active' ? ` · ${d.status}` : ''})</option>)}
-      </select>
-      <button type="button" className="btn-primary btn-sm" disabled={busy || (!doctorId && !available)} onClick={submit}>
-        {busy ? '…' : 'Assign'}
-      </button>
     </div>
   );
 }

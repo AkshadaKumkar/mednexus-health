@@ -112,6 +112,7 @@ export const HospitalPatient = mongoose.model('HospitalPatient', schema({
   patient_id: { type: Number, index: true },
   scanned_by: Number,
   last_scanned_at: String,
+  hidden: { type: Boolean, default: false },
   created_at: { type: String, default: now },
 }));
 

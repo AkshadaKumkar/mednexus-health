@@ -58,7 +58,7 @@ export async function hospitalHasPatient(hospitalId, patientId) {
   const pid = Number(patientId);
   if (!hospitalId || !pid) return false;
   if (await Patient.exists({ id: pid, registered_by_hospital: hospitalId })) return true;
-  if (await HospitalPatient.exists({ hospital_id: Number(hospitalId), patient_id: pid })) return true;
+  if (await HospitalPatient.exists({ hospital_id: Number(hospitalId), patient_id: pid, hidden: { $ne: true } })) return true;
   if (await Encounter.exists({ hospital_id: Number(hospitalId), patient_id: pid })) return true;
   return !!(await Appointment.exists({ hospital_id: Number(hospitalId), patient_id: pid }));
 }

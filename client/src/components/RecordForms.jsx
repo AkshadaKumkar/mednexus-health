@@ -95,10 +95,15 @@ export function FormFields({ fields, value, onChange, isClinician = true }) {
   );
 }
 
-export function AddItemModal({ open, onClose, type, patientId, onSaved, isClinician }) {
+export function AddItemModal({ open, onClose, type, patientId, onSaved, isClinician, editing }) {
   const cfg = ITEM_FIELDS[type];
   const defaults = { status: 'active', severity: 'moderate', route: 'Oral', date: today(), start_date: today() };
-  const [value, setValue] = useState(defaults);
+  const [value, setValue] = useState(() => {
+    if (!editing || !cfg) return defaults;
+    const init = { ...defaults };
+    for (const f of cfg.fields) if (editing[f.name] != null) init[f.name] = editing[f.name];
+    return init;
+  });
   const [busy, setBusy] = useState(false);
   if (!cfg) return null;
   const submit = async (e) => {
@@ -107,8 +112,13 @@ export function AddItemModal({ open, onClose, type, patientId, onSaved, isClinic
     try {
       const body = Object.fromEntries(Object.entries(value).filter(([k]) => cfg.fields.some((f) => f.name === k)));
       if (body.flag === '') delete body.flag;
-      await api.post(`/patients/${patientId}/items/${type}`, body);
-      toast.success(`${cfg.label} added${isClinician ? '' : ' — pending doctor verification'}`);
+      if (editing) {
+        await api.patch(`/patients/${patientId}/items/${type}/${editing.id}`, body);
+        toast.success(`${cfg.label} updated`);
+      } else {
+        await api.post(`/patients/${patientId}/items/${type}`, body);
+        toast.success(`${cfg.label} added${isClinician ? '' : ' — pending doctor verification'}`);
+      }
       setValue(defaults);
       onSaved?.();
       onClose();
@@ -119,7 +129,7 @@ export function AddItemModal({ open, onClose, type, patientId, onSaved, isClinic
     }
   };
   return (
-    <Modal open={open} onClose={onClose} title={`Add ${cfg.label.toLowerCase()}`}>
+    <Modal open={open} onClose={onClose} title={editing ? `Edit ${cfg.label.toLowerCase()}` : `Add ${cfg.label.toLowerCase()}`}>
       <form onSubmit={submit} className="space-y-5">
         {!isClinician && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Self-reported entries are marked <b>unverified</b> until a treating doctor confirms them.</p>}
         <FormFields fields={cfg.fields} value={value} onChange={setValue} isClinician={isClinician} />

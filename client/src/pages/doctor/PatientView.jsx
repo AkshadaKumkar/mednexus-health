@@ -67,7 +67,7 @@ function ReleaseButton({ patientId }) {
 const emptyRx = () => ({ name: '', dosage: '', frequency: '', duration: '', instructions: '' });
 const emptyLab = () => ({ test_name: '', value: '', unit: '', ref_low: '', ref_high: '' });
 
-function EncounterModal({ patientId, onClose, onSaved }) {
+export function EncounterModal({ patientId, onClose, onSaved }) {
   const [f, setF] = useState({ type: 'OPD', date: today(), chief_complaint: '', symptoms: '', diagnosis: '', notes: '', follow_up_date: '' });
   const [vitals, setVitals] = useState({ bp_sys: '', bp_dia: '', pulse: '', temp: '', spo2: '', glucose: '', weight: '', resp_rate: '' });
   const [rx, setRx] = useState([]);

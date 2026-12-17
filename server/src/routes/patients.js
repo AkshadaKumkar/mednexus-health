@@ -4,7 +4,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import {
   Patient, User, Doctor, Condition, Allergy, Medication, Immunization, Procedure, Lab,
-  Encounter, Document, AuditLog, Hospital, Consent, TestRequest, insert, update,
+  Encounter, Document, AuditLog, Hospital, Consent, TestRequest, Blob, insert, update,
 } from '../db.js';
 import { authenticate, requireRole, assertClinicalAccess, getPatientOr404, activeConsent, HttpError } from '../auth.js';
 import { audit } from '../audit.js';
@@ -17,6 +17,10 @@ import { loadUsers, loadHospitals, loadDoctors, loadLabs, encountersWithNames, d
 
 const r = Router();
 r.use(authenticate);
+
+const WRITE_ROLES = ['doctor', 'hospital_admin', 'patient'];
+const isClinicianRole = (role) => role === 'doctor' || role === 'hospital_admin';
+const clinicianLabel = (user) => (user.role === 'doctor' ? `Dr. ${user.name}` : user.name);
 
 const str = (max = 500) => z.string().trim().max(max).optional().nullable().or(z.literal('').transform(() => null));
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}/).optional().nullable().or(z.literal('').transform(() => null));
@@ -197,13 +201,13 @@ r.get('/:id/summary', async (req, res) => {
 
 r.post('/:id/chat', async (req, res) => {
   const pid = patientIdParam(req);
-  if (!['doctor', 'patient'].includes(req.user.role)) throw new HttpError(403, 'Clinical copilot is available to doctors and patients only');
+  if (!['doctor', 'hospital_admin', 'patient'].includes(req.user.role)) throw new HttpError(403, 'Clinical copilot is available to doctors, hospitals and patients only');
   await assertClinicalAccess(req, pid);
   const { message, history } = z.object({ message: z.string().trim().min(1).max(2000), history: z.array(z.object({ role: z.string(), content: z.string() })).max(20).default([]) }).parse(req.body);
-  res.json(await chat({ ctx: await buildContext(pid), message, history, role: req.user.role }));
+  res.json(await chat({ ctx: await buildContext(pid), message, history, role: req.user.role === 'patient' ? 'patient' : 'doctor' }));
 });
 
-r.post('/:id/check-drug', requireRole('doctor'), async (req, res) => {
+r.post('/:id/check-drug', requireRole('doctor', 'hospital_admin'), async (req, res) => {
   const pid = patientIdParam(req);
   await assertClinicalAccess(req, pid);
   const { name } = z.object({ name: z.string().trim().min(2).max(120) }).parse(req.body);
@@ -236,15 +240,15 @@ r.post('/:id/items/:type', async (req, res) => {
   const pid = patientIdParam(req);
   const schema = ITEM_SCHEMAS[req.params.type];
   if (!schema) throw new HttpError(404, 'Unknown record type');
-  if (!['doctor', 'patient'].includes(req.user.role)) throw new HttpError(403, 'Only patients and doctors can add record entries');
+  if (!WRITE_ROLES.includes(req.user.role)) throw new HttpError(403, 'Only patients and clinicians can add record entries');
   const access = await assertClinicalAccess(req, pid);
   const isPatient = req.user.role === 'patient';
   if (isPatient && !PATIENT_ADDABLE.has(req.params.type)) throw new HttpError(403, 'Only clinicians can add this record type');
   const data = schema.parse(req.body);
   if (req.params.type === 'labs') data.flag = labFlag(data);
-  const id = await insert(ITEM_MODELS[req.params.type], { ...data, patient_id: pid, added_by: req.user.id, hospital_id: req.user.hospital_id ?? null, verified: !isPatient });
+  const id = await insert(ITEM_MODELS[req.params.type], { ...data, patient_id: pid, added_by: req.user.id, hospital_id: req.user.hospital_id ?? req.user.doctor?.hospital_id ?? null, verified: !isPatient });
   await audit(req, 'RECORD_ADDED', { entity: req.params.type, entityId: id, patientId: pid, emergency: access.mode === 'emergency', details: data });
-  if (!isPatient) await notifyPatient(pid, 'New entry in your health record', `${req.user.name} added ${req.params.type.replace(/s$/, '')} to your record.`);
+  if (!isPatient) await notifyPatient(pid, 'New entry in your health record', `${clinicianLabel(req.user)} added ${req.params.type.replace(/s$/, '')} to your record.`);
   res.status(201).json({ id });
 });
 
@@ -252,7 +256,7 @@ r.patch('/:id/items/:type/:itemId', async (req, res) => {
   const pid = patientIdParam(req);
   const schema = ITEM_SCHEMAS[req.params.type];
   if (!schema) throw new HttpError(404, 'Unknown record type');
-  if (!['doctor', 'patient'].includes(req.user.role)) throw new HttpError(403, 'Only patients and doctors can change record entries');
+  if (!WRITE_ROLES.includes(req.user.role)) throw new HttpError(403, 'Only patients and clinicians can change record entries');
   const access = await assertClinicalAccess(req, pid);
   const item = await ITEM_MODELS[req.params.type].findOne({ id: Number(req.params.itemId), patient_id: pid }).lean();
   if (!item) throw new HttpError(404, 'Record not found');
@@ -269,11 +273,11 @@ r.patch('/:id/items/:type/:itemId', async (req, res) => {
 r.delete('/:id/items/:type/:itemId', async (req, res) => {
   const pid = patientIdParam(req);
   if (!ITEM_SCHEMAS[req.params.type]) throw new HttpError(404, 'Unknown record type');
-  if (!['doctor', 'patient'].includes(req.user.role)) throw new HttpError(403, 'Only patients and doctors can delete record entries');
+  if (!WRITE_ROLES.includes(req.user.role)) throw new HttpError(403, 'Only patients and clinicians can delete record entries');
   await assertClinicalAccess(req, pid);
   const item = await ITEM_MODELS[req.params.type].findOne({ id: Number(req.params.itemId), patient_id: pid }).lean();
   if (!item) throw new HttpError(404, 'Record not found');
-  if (item.verified || item.added_by !== req.user.id) throw new HttpError(403, 'Verified clinical entries cannot be deleted; mark them resolved/stopped instead');
+  if (req.user.role !== 'hospital_admin' && (item.verified || item.added_by !== req.user.id)) throw new HttpError(403, 'Verified clinical entries cannot be deleted; mark them resolved/stopped instead');
   await ITEM_MODELS[req.params.type].deleteOne({ id: item.id });
   await audit(req, 'RECORD_DELETED', { entity: req.params.type, entityId: item.id, patientId: pid, details: item });
   res.json({ ok: true });
@@ -295,7 +299,7 @@ const encounterSchema = z.object({
   override_reason: str(300),
 });
 
-r.post('/:id/encounters', requireRole('doctor'), async (req, res) => {
+r.post('/:id/encounters', requireRole('doctor', 'hospital_admin'), async (req, res) => {
   const pid = patientIdParam(req);
   const access = await assertClinicalAccess(req, pid);
   const data = encounterSchema.parse(req.body);
@@ -306,11 +310,13 @@ r.post('/:id/encounters', requireRole('doctor'), async (req, res) => {
   if (data.override && !data.override_reason) throw new HttpError(400, 'Provide a clinical reason to override safety alerts');
 
   const doc = req.user.doctor;
+  const doctorId = doc?.id ?? null;
+  const hospitalId = doc?.hospital_id ?? req.user.hospital_id ?? null;
   const [prev] = await Encounter.find({ patient_id: pid }).sort({ id: -1 }).limit(1).lean();
   const { prescriptions, labs, conditions, override, override_reason, ...enc } = data;
-  const hash = sha256(JSON.stringify({ prev: prev?.hash || null, pid, doctor: doc.id, ...data }));
-  const eid = await insert(Encounter, { ...enc, vitals: enc.vitals || null, patient_id: pid, doctor_id: doc.id, hospital_id: doc.hospital_id, hash });
-  const meta = { patient_id: pid, added_by: req.user.id, hospital_id: doc.hospital_id, verified: true, encounter_id: eid };
+  const hash = sha256(JSON.stringify({ prev: prev?.hash || null, pid, doctor: doctorId ?? req.user.id, ...data }));
+  const eid = await insert(Encounter, { ...enc, vitals: enc.vitals || null, patient_id: pid, doctor_id: doctorId, hospital_id: hospitalId, hash });
+  const meta = { patient_id: pid, added_by: req.user.id, hospital_id: hospitalId, verified: true, encounter_id: eid };
   for (const m of prescriptions) await insert(Medication, { ...m, ...meta, start_date: m.start_date || enc.date });
   for (const l of labs) await insert(Lab, { ...l, ...meta, flag: labFlag(l), date: l.date || enc.date });
   for (const c of conditions) await insert(Condition, { ...c, ...meta, onset_date: c.onset_date || enc.date });
@@ -319,7 +325,7 @@ r.post('/:id/encounters', requireRole('doctor'), async (req, res) => {
     entity: 'encounter', entityId: eid, patientId: pid, emergency: access.mode === 'emergency',
     details: { type: enc.type, diagnosis: enc.diagnosis, prescriptions: prescriptions.length, labs: labs.length, recordHash: hash, override: override ? override_reason : undefined, alerts: alerts.length ? alerts : undefined },
   });
-  await notifyPatient(pid, 'Visit recorded', `Dr. ${req.user.name} recorded your ${enc.type} visit${enc.diagnosis ? ` — ${enc.diagnosis}` : ''}.`, '/patient/records');
+  await notifyPatient(pid, 'Visit recorded', `${clinicianLabel(req.user)} recorded your ${enc.type} visit${enc.diagnosis ? ` — ${enc.diagnosis}` : ''}.`, '/patient/records');
   res.status(201).json({ id: eid, hash, alerts });
 });
 
@@ -340,7 +346,7 @@ const upload = multer({
 
 r.post('/:id/documents', upload.single('file'), async (req, res) => {
   const pid = patientIdParam(req);
-  if (!['doctor', 'patient'].includes(req.user.role)) throw new HttpError(403, 'Only patients and doctors can upload documents');
+  if (!WRITE_ROLES.includes(req.user.role)) throw new HttpError(403, 'Only patients and clinicians can upload documents');
   const access = await assertClinicalAccess(req, pid);
   if (!req.file) throw new HttpError(400, 'File is required');
   const meta = z.object({
@@ -351,15 +357,15 @@ r.post('/:id/documents', upload.single('file'), async (req, res) => {
   const { data, iv, tag } = encrypt(req.file.buffer);
   const storageName = `${Date.now()}-${randomToken(9)}.enc`;
   await writeEncryptedBlob(storageName, data);
-  const isDoctor = req.user.role === 'doctor';
+  const isDoctor = isClinicianRole(req.user.role);
   const id = await insert(Document, {
-    ...meta, patient_id: pid, uploaded_by: req.user.id, hospital_id: req.user.hospital_id ?? null,
+    ...meta, patient_id: pid, uploaded_by: req.user.id, hospital_id: req.user.hospital_id ?? req.user.doctor?.hospital_id ?? null,
     filename: path.basename(req.file.originalname).slice(0, 200), mime: req.file.mimetype, size: req.file.size,
     storage_name: storageName, iv, tag, sha256: sha256(req.file.buffer),
     verified: isDoctor, verified_by: isDoctor ? req.user.id : null,
   });
   await audit(req, 'DOCUMENT_UPLOADED', { entity: 'document', entityId: id, patientId: pid, emergency: access.mode === 'emergency', details: { title: meta.title, category: meta.category, sha256: sha256(req.file.buffer) } });
-  if (isDoctor) await notifyPatient(pid, 'New document added', `${req.user.name} uploaded "${meta.title}".`);
+  if (isDoctor) await notifyPatient(pid, 'New document added', `${clinicianLabel(req.user)} uploaded "${meta.title}".`);
   res.status(201).json({ id });
 });
 
@@ -385,13 +391,37 @@ documentsRouter.get('/:docId', async (req, res) => {
   res.send(buf);
 });
 
-documentsRouter.post('/:docId/verify', requireRole('doctor'), async (req, res) => {
+documentsRouter.post('/:docId/verify', requireRole('doctor', 'hospital_admin'), async (req, res) => {
   const d = await Document.findOne({ id: Number(req.params.docId) }).lean();
   if (!d) throw new HttpError(404, 'Document not found');
   await assertClinicalAccess(req, d.patient_id);
   await update(Document, d.id, { verified: true, verified_by: req.user.id });
   await audit(req, 'DOCUMENT_VERIFIED', { entity: 'document', entityId: d.id, patientId: d.patient_id });
-  await notifyPatient(d.patient_id, 'Document verified', `Dr. ${req.user.name} verified "${d.title}".`);
+  await notifyPatient(d.patient_id, 'Document verified', `${clinicianLabel(req.user)} verified "${d.title}".`);
+  res.json({ ok: true });
+});
+
+documentsRouter.patch('/:docId', requireRole('doctor', 'hospital_admin'), async (req, res) => {
+  const d = await Document.findOne({ id: Number(req.params.docId) }).lean();
+  if (!d) throw new HttpError(404, 'Document not found');
+  await assertClinicalAccess(req, d.patient_id);
+  const meta = z.object({
+    title: z.string().trim().min(2).max(150).optional(),
+    category: z.enum(['lab_report', 'prescription', 'imaging', 'discharge_summary', 'insurance', 'other']).optional(),
+    doc_date: date,
+  }).parse(req.body);
+  await update(Document, d.id, meta);
+  await audit(req, 'DOCUMENT_UPDATED', { entity: 'document', entityId: d.id, patientId: d.patient_id, details: meta });
+  res.json({ ok: true });
+});
+
+documentsRouter.delete('/:docId', requireRole('doctor', 'hospital_admin'), async (req, res) => {
+  const d = await Document.findOne({ id: Number(req.params.docId) }).lean();
+  if (!d) throw new HttpError(404, 'Document not found');
+  await assertClinicalAccess(req, d.patient_id);
+  await Document.deleteOne({ id: d.id });
+  if (d.storage_name) await Blob.deleteMany({ storage_name: d.storage_name });
+  await audit(req, 'DOCUMENT_DELETED', { entity: 'document', entityId: d.id, patientId: d.patient_id, details: { title: d.title, category: d.category } });
   res.json({ ok: true });
 });
 
