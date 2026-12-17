@@ -60,7 +60,7 @@ export default function Layout() {
   const items = NAV[user.role] || [];
 
   const sidebar = (
-    <div className="flex h-full flex-col border-r border-blue-100 bg-blue-50 text-slate-600">
+    <div className="flex h-full flex-col border-r border-blue-100 bg-blue-100 text-slate-600">
       <div className="flex h-16 shrink-0 items-center px-5">
         <Logo to={items[0]?.to} />
       </div>
@@ -71,7 +71,7 @@ export default function Layout() {
             to={n.to}
             end={n.end}
             className={({ isActive }) =>
-              clsx('flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition', isActive ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-100' : 'hover:bg-blue-100/70 hover:text-blue-800')
+              clsx('flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition', isActive ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-100' : 'hover:bg-white/70 hover:text-blue-800')
             }
           >
             <n.icon className="h-[18px] w-[18px]" />
@@ -95,7 +95,7 @@ export default function Layout() {
         </div>
       </div>
       <div className="space-y-1 border-t border-blue-100 p-3">
-        <NavLink to="/settings" className={({ isActive }) => clsx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm', isActive ? 'bg-blue-100 font-semibold text-blue-800' : 'hover:bg-blue-100 hover:text-blue-800')}>
+        <NavLink to="/settings" className={({ isActive }) => clsx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm', isActive ? 'bg-white font-semibold text-blue-800 shadow-sm ring-1 ring-blue-100' : 'hover:bg-white/70 hover:text-blue-800')}>
           <Settings className="h-4 w-4" /> Settings
         </NavLink>
         <button onClick={logout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-rose-50 hover:text-rose-600">
@@ -175,7 +175,7 @@ function Notifications() {
     setOpen(false);
     if (n.link) nav(n.link);
   };
-  const dot = { emergency: 'bg-rose-500', warning: 'bg-amber-500', success: 'bg-emerald-500', consent: 'bg-violet-500', info: 'bg-sky-500' };
+  const dot = { emergency: 'bg-rose-500', warning: 'bg-amber-500', success: 'bg-emerald-500', consent: 'bg-blue-600', info: 'bg-teal-500' };
 
   return (
     <div className="relative" ref={ref}>

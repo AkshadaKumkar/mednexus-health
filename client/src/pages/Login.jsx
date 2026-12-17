@@ -117,7 +117,7 @@ export default function Login() {
 
 export function AuthShell({ title, subtitle, children, wide, authPage = 'login' }) {
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
+    <div className="flex min-h-screen flex-col bg-white">
       <header className="sticky top-0 z-40 border-b border-blue-100 bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
           <Logo />

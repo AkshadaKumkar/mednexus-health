@@ -26,7 +26,7 @@ export default function DoctorDashboard() {
           {data.activity.length ? (
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={data.activity} margin={{ left: -20 }}>
-                <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6fd2f9" /><stop offset="100%" stopColor="#b4e8fd" /></linearGradient></defs>
+                <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0a6ebd" /><stop offset="100%" stopColor="#c7e1f5" /></linearGradient></defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis dataKey="month" fontSize={11} />
                 <YAxis allowDecimals={false} fontSize={11} />

@@ -42,7 +42,7 @@ export default function ChatPanel({ endpoint, title = 'AI Assistant', subtitle, 
       <div className="flex-1 space-y-4 overflow-y-auto p-5 scrollbar-thin">
         {messages.map((m, i) => (
           <div key={i} className={clsx('flex gap-2.5', m.role === 'user' && 'flex-row-reverse')}>
-            <div className={clsx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full', m.role === 'user' ? 'bg-sky-600 text-white' : 'bg-violet-100 text-violet-600')}>
+            <div className={clsx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full', m.role === 'user' ? 'bg-sky-600 text-white' : 'bg-teal-50 text-teal-700')}>
               {m.role === 'user' ? <User className="h-3.5 w-3.5" /> : <Bot className="h-3.5 w-3.5" />}
             </div>
             <div className={clsx('max-w-[80%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap', m.role === 'user' ? 'rounded-tr-sm bg-sky-600 text-white' : 'rounded-tl-sm bg-slate-100 text-slate-800')}>{m.content}</div>
@@ -56,7 +56,7 @@ export default function ChatPanel({ endpoint, title = 'AI Assistant', subtitle, 
       {suggestions.length > 0 && messages.length < 3 && (
         <div className="flex flex-wrap gap-2 px-5 pb-2">
           {suggestions.map((s) => (
-            <button key={s} onClick={() => send(s)} className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700 hover:bg-violet-100">{s}</button>
+            <button key={s} onClick={() => send(s)} className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100">{s}</button>
           ))}
         </div>
       )}

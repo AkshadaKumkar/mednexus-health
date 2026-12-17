@@ -160,9 +160,9 @@ function roundRect(g, x, y, w, h, r) {
 
 function drawGradient(g, y) {
   const grad = g.createLinearGradient(0, y, W, y + H);
-  grad.addColorStop(0, '#d9f3fe');
-  grad.addColorStop(0.5, '#d9f3fe');
-  grad.addColorStop(1, '#b4e8fd');
+  grad.addColorStop(0, '#e8f3fb');
+  grad.addColorStop(0.5, '#e8f3fb');
+  grad.addColorStop(1, '#c7e1f5');
   g.fillStyle = grad;
   roundRect(g, 0, y, W, H, 36);
   g.fill();
@@ -176,13 +176,13 @@ function drawFront(g, patient, qr, photo, y) {
   g.save();
   g.translate(0, y);
   drawGradient(g, 0);
-  g.fillStyle = '#0f172a';
+  g.fillStyle = '#1f2937';
   g.font = '800 44px Inter, sans-serif';
   g.fillText('MedNexus', 56, 92);
   g.font = '600 20px Inter, sans-serif';
   g.fillStyle = 'rgba(71,85,105,0.85)';
   g.fillText('DIGITAL HEALTH CARD', 56, 126);
-  g.fillStyle = '#0f172a';
+  g.fillStyle = '#1f2937';
   g.font = '700 46px Inter, sans-serif';
   const textX = photo ? 176 : 56;
   if (photo) {
@@ -198,9 +198,9 @@ function drawFront(g, patient, qr, photo, y) {
     g.arc(108, 218, 54, 0, Math.PI * 2);
     g.stroke();
   }
-  g.fillStyle = '#0f172a';
+  g.fillStyle = '#1f2937';
   g.fillText(patient.name, textX, 260);
-  g.fillStyle = '#0277bd';
+  g.fillStyle = '#0a6ebd';
   g.font = '600 38px monospace';
   g.fillText(patient.health_id, textX, 320);
   g.font = '500 24px Inter, sans-serif';
@@ -220,13 +220,13 @@ function drawBack(g, patient, y) {
   g.save();
   g.translate(0, y);
   const grad = g.createLinearGradient(0, 0, W, H);
-  grad.addColorStop(0, '#effaff');
-  grad.addColorStop(0.5, '#effaff');
-  grad.addColorStop(1, '#d9f3fe');
+  grad.addColorStop(0, '#f3f9fe');
+  grad.addColorStop(0.5, '#f3f9fe');
+  grad.addColorStop(1, '#e8f3fb');
   g.fillStyle = grad;
   roundRect(g, 0, 0, W, H, 36);
   g.fill();
-  g.fillStyle = '#0f172a';
+  g.fillStyle = '#1f2937';
   g.font = '800 40px Inter, sans-serif';
   g.fillText('MedNexus', 56, 82);
   g.font = '600 18px Inter, sans-serif';
@@ -236,16 +236,16 @@ function drawBack(g, patient, y) {
   g.fillStyle = 'rgba(255,255,255,0.75)';
   roundRect(g, 56, 152, 430, 152, 20);
   g.fill();
-  g.fillStyle = '#0277bd';
+  g.fillStyle = '#0a6ebd';
   g.font = '700 16px Inter, sans-serif';
   g.fillText('EMERGENCY CONTACT', 80, 190);
-  g.fillStyle = '#0f172a';
+  g.fillStyle = '#1f2937';
   g.font = '700 28px Inter, sans-serif';
   if (patient.emergency_phone) {
     const nameLine = `${patient.emergency_name || 'Emergency contact'}${patient.emergency_relation ? ` (${patient.emergency_relation})` : ''}`;
     g.fillText(nameLine.slice(0, 30), 80, 232);
     g.font = '600 26px monospace';
-    g.fillStyle = '#0277bd';
+    g.fillStyle = '#0a6ebd';
     g.fillText(patient.emergency_phone, 80, 272);
   } else {
     g.font = '500 24px Inter, sans-serif';
@@ -256,10 +256,10 @@ function drawBack(g, patient, y) {
   g.fillStyle = 'rgba(255,255,255,0.75)';
   roundRect(g, 56, 324, 430, 170, 20);
   g.fill();
-  g.fillStyle = '#0277bd';
+  g.fillStyle = '#0a6ebd';
   g.font = '700 16px Inter, sans-serif';
   g.fillText('FIRST RESPONDERS', 80, 362);
-  g.fillStyle = '#0f172a';
+  g.fillStyle = '#1f2937';
   g.font = '600 24px Inter, sans-serif';
   g.fillText(`Blood group: ${patient.blood_group || '—'}    Organ donor: ${patient.organ_donor ? 'Yes' : 'No'}`, 80, 404, 380);
   g.fillText(`Emergency profile: ${patient.emergency_public ? 'ON' : 'OFF'}`, 80, 444);
@@ -267,7 +267,7 @@ function drawBack(g, patient, y) {
   g.font = '500 18px Inter, sans-serif';
   g.fillText('When ON, scanning the QR shows life-saving info without login.', 80, 478, 380);
 
-  g.fillStyle = '#0277bd';
+  g.fillStyle = '#0a6ebd';
   g.font = '700 16px Inter, sans-serif';
   g.fillText('HOW TO USE THIS CARD', 530, 190);
   g.fillStyle = 'rgba(51,65,85,0.9)';
@@ -294,7 +294,7 @@ function drawBack(g, patient, y) {
   g.fillText('PATIENT SIGNATURE', 56, 578);
 
   g.textAlign = 'right';
-  g.fillStyle = '#0277bd';
+  g.fillStyle = '#0a6ebd';
   g.font = '600 22px monospace';
   g.fillText(patient.health_id, W - 56, 558);
   g.fillStyle = 'rgba(100,116,139,0.85)';

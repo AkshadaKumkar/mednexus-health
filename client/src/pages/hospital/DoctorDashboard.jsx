@@ -131,7 +131,7 @@ function DoctorWorkspace({ data, loading }) {
                 <XAxis dataKey="month" fontSize={11} />
                 <YAxis allowDecimals={false} fontSize={11} />
                 <Tooltip cursor={{ fill: '#eff6ff' }} />
-                <Bar dataKey="visits" fill="#4fc3f7" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="visits" fill="#0a6ebd" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           ) : <Empty title="No consultations yet" text="Visits recorded by this doctor will appear here." />}

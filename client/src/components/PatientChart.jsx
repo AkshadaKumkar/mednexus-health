@@ -231,9 +231,9 @@ function Overview({ rec, patientId }) {
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <ReferenceLine y={130} stroke="#f43f5e" strokeDasharray="4 4" />
-                <Line type="monotone" dataKey="systolic" stroke="#4fc3f7" strokeWidth={2.5} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="diastolic" stroke="#8fdcfb" strokeWidth={2.5} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="glucose" stroke="#a855f7" strokeWidth={2} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="systolic" stroke="#0a6ebd" strokeWidth={2.5} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="diastolic" stroke="#14b8a6" strokeWidth={2.5} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="glucose" stroke="#4fa3db" strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           ) : <Empty title="No vitals recorded" />}
@@ -246,7 +246,7 @@ function Overview({ rec, patientId }) {
                   <XAxis dataKey="date" fontSize={11} />
                   <YAxis fontSize={11} domain={['auto', 'auto']} unit=" kg" />
                   <Tooltip />
-                  <Line type="monotone" dataKey="weight" stroke="#6fd2f9" strokeWidth={2.5} dot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="weight" stroke="#14b8a6" strokeWidth={2.5} dot={{ r: 4 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -332,7 +332,7 @@ function Labs({ labs, action, patientId, role, reload }) {
               <YAxis fontSize={11} domain={['auto', 'auto']} />
               <Tooltip />
               {series[0].high != null && <ReferenceLine y={series[0].high} stroke="#f43f5e" strokeDasharray="4 4" label={{ value: 'upper', fontSize: 10, fill: '#f43f5e' }} />}
-              <Line type="monotone" dataKey="value" stroke="#7c3aed" strokeWidth={2.5} dot={{ r: 4 }} />
+              <Line type="monotone" dataKey="value" stroke="#0a6ebd" strokeWidth={2.5} dot={{ r: 4 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>

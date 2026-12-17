@@ -24,8 +24,8 @@ export default function DoctorPatientView() {
         role="doctor"
         headerActions={(rec) => (
           <>
-            <button className="btn btn-sm bg-violet-500 text-white hover:bg-violet-600" onClick={() => setCopilot(true)}><Bot className="h-3.5 w-3.5" /> Copilot</button>
-            <button className="btn btn-sm bg-teal-500 text-white hover:bg-teal-600" onClick={() => setEncounter(true)}><FilePlus2 className="h-3.5 w-3.5" /> New visit</button>
+            <button className="btn btn-sm bg-blue-600 text-white hover:bg-blue-700" onClick={() => setCopilot(true)}><Bot className="h-3.5 w-3.5" /> Copilot</button>
+            <button className="btn-primary btn-sm" onClick={() => setEncounter(true)}><FilePlus2 className="h-3.5 w-3.5" /> New visit</button>
             {rec.access.mode === 'consent' && <ReleaseButton patientId={id} />}
           </>
         )}

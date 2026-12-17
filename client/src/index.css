@@ -3,50 +3,53 @@
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  /* Client-specified blue (#4FC3F7, Material lightBlue 300) mapped across blue/brand/sky/teal tokens. */
-  --color-blue-50: #effaff;
-  --color-blue-100: #d9f3fe;
-  --color-blue-200: #b4e8fd;
-  --color-blue-300: #8fdcfb;
-  --color-blue-400: #6fd2f9;
-  --color-blue-500: #5cc9f8;
-  --color-blue-600: #4fc3f7;
-  --color-blue-700: #29b6f6;
-  --color-blue-800: #0277bd;
-  --color-blue-900: #01579b;
-  --color-blue-950: #01406f;
+  /* Classic Trust palette: Medical Blue #0A6EBD, Soft Sky #E8F3FB, Teal accent #14B8A6, Dark Navy text #1F2937, white backgrounds. */
+  --color-slate-800: #1f2937;
+  --color-slate-900: #16202e;
 
-  --color-brand-50: #effaff;
-  --color-brand-100: #d9f3fe;
-  --color-brand-200: #b4e8fd;
-  --color-brand-500: #5cc9f8;
-  --color-brand-600: #4fc3f7;
-  --color-brand-700: #29b6f6;
-  --color-brand-900: #01579b;
+  --color-blue-50: #f3f9fe;
+  --color-blue-100: #e8f3fb;
+  --color-blue-200: #c7e1f5;
+  --color-blue-300: #96c8ec;
+  --color-blue-400: #4fa3db;
+  --color-blue-500: #2785c9;
+  --color-blue-600: #0a6ebd;
+  --color-blue-700: #085c9f;
+  --color-blue-800: #074b82;
+  --color-blue-900: #063c69;
+  --color-blue-950: #04294a;
 
-  --color-sky-50: #effaff;
-  --color-sky-100: #d9f3fe;
-  --color-sky-200: #b4e8fd;
-  --color-sky-300: #8fdcfb;
-  --color-sky-400: #6fd2f9;
-  --color-sky-500: #5cc9f8;
-  --color-sky-600: #4fc3f7;
-  --color-sky-700: #29b6f6;
-  --color-sky-800: #0277bd;
-  --color-sky-900: #01579b;
-  --color-sky-950: #01406f;
+  --color-brand-50: #f3f9fe;
+  --color-brand-100: #e8f3fb;
+  --color-brand-200: #c7e1f5;
+  --color-brand-500: #2785c9;
+  --color-brand-600: #0a6ebd;
+  --color-brand-700: #085c9f;
+  --color-brand-900: #063c69;
 
-  --color-teal-50: #effaff;
-  --color-teal-100: #d9f3fe;
-  --color-teal-200: #b4e8fd;
-  --color-teal-300: #8fdcfb;
-  --color-teal-400: #6fd2f9;
-  --color-teal-500: #5cc9f8;
-  --color-teal-600: #4fc3f7;
-  --color-teal-700: #29b6f6;
-  --color-teal-800: #0277bd;
-  --color-teal-900: #01579b;
-  --color-teal-950: #01406f;
+  --color-sky-50: #f3f9fe;
+  --color-sky-100: #e8f3fb;
+  --color-sky-200: #c7e1f5;
+  --color-sky-300: #96c8ec;
+  --color-sky-400: #4fa3db;
+  --color-sky-500: #2785c9;
+  --color-sky-600: #0a6ebd;
+  --color-sky-700: #085c9f;
+  --color-sky-800: #074b82;
+  --color-sky-900: #063c69;
+  --color-sky-950: #04294a;
+
+  --color-teal-50: #f0fdfa;
+  --color-teal-100: #ccfbf1;
+  --color-teal-200: #99f6e4;
+  --color-teal-300: #5eead4;
+  --color-teal-400: #2dd4bf;
+  --color-teal-500: #14b8a6;
+  --color-teal-600: #0d9488;
+  --color-teal-700: #0f766e;
+  --color-teal-800: #115e59;
+  --color-teal-900: #134e4a;
+  --color-teal-950: #042f2e;
 }
 
 html {
@@ -59,7 +62,7 @@ body,
   height: 100%;
 }
 body {
-  @apply bg-slate-50 text-slate-800 antialiased;
+  @apply bg-white text-slate-800 antialiased;
 }
 
 @utility card {
@@ -75,7 +78,7 @@ body {
   @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-4 disabled:cursor-not-allowed disabled:opacity-60;
 }
 @utility btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-teal-500 px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-teal-400 focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-200 disabled:cursor-not-allowed disabled:opacity-60;
 }
 @utility btn-secondary {
   @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-200 disabled:cursor-not-allowed disabled:opacity-60;
@@ -109,9 +112,9 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes mnx-pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(79, 195, 247, 0.4); }
-  70% { box-shadow: 0 0 0 12px rgba(79, 195, 247, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(79, 195, 247, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0.4); }
+  70% { box-shadow: 0 0 0 12px rgba(20, 184, 166, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, 0); }
 }
 .animate-float { animation: mnx-float 5s ease-in-out infinite; }
 .animate-float-soft { animation: mnx-float-soft 6s ease-in-out infinite; }

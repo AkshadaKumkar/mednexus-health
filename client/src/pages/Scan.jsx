@@ -57,7 +57,7 @@ export default function Scan() {
                       </div>
                     )) : <p className="text-sm text-slate-500">No known allergies</p>}
                   </Block>
-                  <Block title="Chronic conditions" icon={Activity} tone="text-violet-600">
+                  <Block title="Chronic conditions" icon={Activity} tone="text-blue-600">
                     <div className="flex flex-wrap gap-1.5">{data.conditions.length ? data.conditions.map((c) => <Badge key={c} tone="violet">{c}</Badge>) : <span className="text-sm text-slate-500">None recorded</span>}</div>
                   </Block>
                   <Block title="Current medications" icon={Pill} tone="text-sky-600">

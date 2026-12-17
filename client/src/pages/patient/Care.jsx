@@ -86,7 +86,7 @@ export default function PatientCare() {
 
       <form onSubmit={find} className="card mb-6 p-5">
         <label className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-800">
-          <Sparkles className="h-4 w-4 text-violet-500" /> AI Doctor Recommendation
+          <Sparkles className="h-4 w-4 text-blue-600" /> AI Doctor Recommendation
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">

@@ -55,7 +55,7 @@ export default function AISummary({ patientId, compact = false }) {
               </div>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="mb-1 text-xs font-semibold text-violet-700">{s.headline}</p>
+              <p className="mb-1 text-xs font-semibold text-blue-700">{s.headline}</p>
               <p className="text-sm leading-relaxed text-slate-700">{s.narrative}</p>
             </div>
           </div>

@@ -39,7 +39,7 @@ const TONES = {
   red: 'bg-rose-50 text-rose-700 ring-rose-200',
   amber: 'bg-amber-50 text-amber-700 ring-amber-200',
   blue: 'bg-sky-50 text-sky-700 ring-sky-200',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-200',
+  violet: 'bg-blue-50 text-blue-700 ring-blue-200',
   teal: 'bg-teal-50 text-teal-700 ring-teal-200',
 };
 
@@ -65,9 +65,9 @@ export function StatusBadge({ status }) {
 export function Stat({ label, value, icon: Icon, tone = 'sky', hint }) {
   const tones = {
     sky: 'bg-blue-600',
-    teal: 'bg-blue-500',
-    violet: 'bg-violet-400',
-    amber: 'bg-amber-500',
+    teal: 'bg-teal-600',
+    violet: 'bg-blue-500',
+    amber: 'bg-blue-700',
     rose: 'bg-rose-600',
     slate: 'bg-slate-600',
   };
