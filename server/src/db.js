@@ -106,6 +106,15 @@ export const Assignment = mongoose.model('Assignment', schema({
   updated_at: String,
 }));
 
+// Patients scanned or served at a hospital's front desk stay on that hospital's patient list.
+export const HospitalPatient = mongoose.model('HospitalPatient', schema({
+  hospital_id: { type: Number, index: true },
+  patient_id: { type: Number, index: true },
+  scanned_by: Number,
+  last_scanned_at: String,
+  created_at: { type: String, default: now },
+}));
+
 // Doctor-ordered test the lab performs; the uploaded report is linked back here.
 export const TestRequest = mongoose.model('TestRequest', schema({
   patient_id: { type: Number, index: true },

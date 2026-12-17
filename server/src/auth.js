@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { config } from './config.js';
-import { User, Patient, Doctor, Laboratory, Consent } from './db.js';
+import { User, Patient, Doctor, Laboratory, Consent, Encounter, Appointment, HospitalPatient } from './db.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -54,7 +54,17 @@ export async function activeConsent(patientId, doctorId) {
   return c || undefined;
 }
 
-// Clinical data is gated by explicit patient consent (or a logged break-glass grant); admins never see clinical data.
+export async function hospitalHasPatient(hospitalId, patientId) {
+  const pid = Number(patientId);
+  if (!hospitalId || !pid) return false;
+  if (await Patient.exists({ id: pid, registered_by_hospital: hospitalId })) return true;
+  if (await HospitalPatient.exists({ hospital_id: Number(hospitalId), patient_id: pid })) return true;
+  if (await Encounter.exists({ hospital_id: Number(hospitalId), patient_id: pid })) return true;
+  return !!(await Appointment.exists({ hospital_id: Number(hospitalId), patient_id: pid }));
+}
+
+// Clinical data is gated by explicit patient consent (or a logged break-glass grant).
+// Hospital admins get read-only access to records of patients scanned/registered/served at their own hospital.
 export async function assertClinicalAccess(req, patientId) {
   const u = req.user;
   if (u.role === 'patient') {
@@ -65,6 +75,10 @@ export async function assertClinicalAccess(req, patientId) {
     const c = await activeConsent(patientId, u.doctor.id);
     if (!c) throw new HttpError(403, 'No active consent from this patient. Request access or use emergency access.');
     return { mode: c.emergency ? 'emergency' : 'consent', consent: c };
+  }
+  if (u.role === 'hospital_admin') {
+    if (!(await hospitalHasPatient(u.hospital_id, patientId))) throw new HttpError(403, 'This patient is not registered or scanned at your hospital');
+    return { mode: 'hospital' };
   }
   throw new HttpError(403, 'Administrators cannot view clinical records');
 }

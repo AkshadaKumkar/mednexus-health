@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { ScanLine, Search, Camera, Fingerprint, Droplet, Siren, UserPlus, Link2, Send, History, Users, Eye, CheckCircle2 } from 'lucide-react';
+import { ScanLine, Search, Camera, Fingerprint, Droplet, Siren, UserPlus, Link2, Send, History, Users, Eye, CheckCircle2, FileText } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useFetch, fmtDate } from '../../lib/utils';
 import { PageHeader, Alert, Avatar, Badge, Modal, Field, Spinner, Table } from '../../components/ui';
@@ -69,11 +69,6 @@ export default function HospitalScan() {
     return merged.filter((p) => [p.name, p.health_id, p.phone].filter(Boolean).some((v) => String(v).toLowerCase().includes(f)));
   }, [patients, patient, filter]);
 
-  const openPatient = (p) => {
-    setQ(p.health_id);
-    setParams({ q: p.health_id });
-  };
-
   const refreshAfterAssign = (p) => {
     reloadPatients();
     if (patient?.id === p.id) lookup(p.health_id);
@@ -111,7 +106,7 @@ export default function HospitalScan() {
             <div className="card flex h-full min-h-72 flex-col items-center justify-center p-8 text-center text-slate-500">
               <ScanLine className="h-12 w-12 text-slate-300" />
               <p className="mt-3 font-semibold text-slate-700">No patient selected</p>
-              <p className="text-sm">Scan a health card, enter a Health ID or pick a patient from the list below to view identity details and assign a doctor.</p>
+              <p className="text-sm">Scan a health card, enter a Health ID or pick a patient from the list below to assign a doctor or open their full record — history, visits, labs and documents.</p>
             </div>
           ) : (
             <div className="card overflow-hidden">
@@ -162,6 +157,7 @@ export default function HospitalScan() {
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <Link to={`/hospital/patients/${patient.id}`} className="btn-primary"><FileText className="h-4 w-4" /> Open full record</Link>
                   {patient.incomplete && !patient.linked_to && (
                     <button className="btn-secondary" onClick={() => setModal('link')}><Link2 className="h-4 w-4" /> Link to existing patient</button>
                   )}
@@ -229,7 +225,7 @@ export default function HospitalScan() {
               key: 'actions', label: '', className: 'text-right', render: (p) => (
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   {allDoctors.length > 0 && <RowAssign patient={p} doctors={allDoctors} onAssigned={() => refreshAfterAssign(p)} />}
-                  <button className="btn-secondary btn-sm" onClick={() => openPatient(p)}><Eye className="h-3.5 w-3.5" /> View</button>
+                  <Link to={`/hospital/patients/${p.id}`} className="btn-secondary btn-sm"><Eye className="h-3.5 w-3.5" /> View record</Link>
                 </div>
               ),
             },

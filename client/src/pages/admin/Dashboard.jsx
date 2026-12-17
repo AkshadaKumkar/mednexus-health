@@ -41,16 +41,16 @@ export default function AdminDashboard() {
             <ResponsiveContainer width="100%" height={280}>
               <AreaChart data={data.registrations} margin={{ left: -20 }}>
                 <defs>
-                  <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6aa8f5" stopOpacity={0.35} /><stop offset="100%" stopColor="#6aa8f5" stopOpacity={0} /></linearGradient>
-                  <linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#b4d6fd" stopOpacity={0.4} /><stop offset="100%" stopColor="#b4d6fd" stopOpacity={0} /></linearGradient>
+                  <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#4fc3f7" stopOpacity={0.35} /><stop offset="100%" stopColor="#4fc3f7" stopOpacity={0} /></linearGradient>
+                  <linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8fdcfb" stopOpacity={0.4} /><stop offset="100%" stopColor="#8fdcfb" stopOpacity={0} /></linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis dataKey="month" fontSize={11} />
                 <YAxis allowDecimals={false} fontSize={11} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Area type="monotone" dataKey="patients" stroke="#6aa8f5" fill="url(#gp)" strokeWidth={2} />
-                <Area type="monotone" dataKey="doctors" stroke="#b4d6fd" fill="url(#gd)" strokeWidth={2} />
+                <Area type="monotone" dataKey="patients" stroke="#4fc3f7" fill="url(#gp)" strokeWidth={2} />
+                <Area type="monotone" dataKey="doctors" stroke="#8fdcfb" fill="url(#gd)" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           ) : <Empty title="No registrations" />}
@@ -83,7 +83,7 @@ export default function AdminDashboard() {
                 <Tooltip cursor={{ fill: '#f1f5f9' }} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Bar dataKey="patients" fill="#8b5cf6" radius={[0, 4, 4, 0]} />
-                <Bar dataKey="visits" fill="#6aa8f5" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="visits" fill="#4fc3f7" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           ) : <Empty title="No visits yet" />}

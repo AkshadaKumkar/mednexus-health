@@ -19,6 +19,7 @@ export default function PatientChart({ patientId, role, headerActions }) {
   const [tab, setTab] = useState('overview');
   const [adding, setAdding] = useState(null);
   const isDoctor = role === 'doctor';
+  const canEdit = isDoctor || role === 'patient';
 
   if (loading && !rec) return <PageLoader />;
   if (error) return <Alert tone="red" icon={ShieldAlert} title="Access unavailable">{error.message}</Alert>;
@@ -79,7 +80,7 @@ export default function PatientChart({ patientId, role, headerActions }) {
           {tab === 'overview' && <Overview rec={rec} patientId={patientId} />}
           {tab === 'visits' && <Visits encounters={rec.encounters} />}
           {tab === 'meds' && (
-            <Section title="Medications" action={addBtn('medications', 'Add medication')}>
+            <Section title="Medications" action={canEdit && addBtn('medications', 'Add medication')}>
               <ItemTable
                 rows={rec.medications}
                 type="medications"
@@ -97,11 +98,11 @@ export default function PatientChart({ patientId, role, headerActions }) {
           )}
           {tab === 'problems' && (
             <div className="space-y-8">
-              <Section title="Allergies" action={addBtn('allergies', 'Add allergy')}>
+              <Section title="Allergies" action={canEdit && addBtn('allergies', 'Add allergy')}>
                 <ItemTable rows={rec.allergies} type="allergies" patientId={patientId} role={role} reload={reload}
                   cols={[['Substance', (a) => <span className="font-semibold">{a.substance}</span>], ['Reaction', (a) => a.reaction || '—'], ['Severity', (a) => <StatusBadge status={a.severity} />]]} />
               </Section>
-              <Section title="Conditions" action={addBtn('conditions', 'Add condition')}>
+              <Section title="Conditions" action={canEdit && addBtn('conditions', 'Add condition')}>
                 <ItemTable rows={rec.conditions} type="conditions" patientId={patientId} role={role} reload={reload}
                   cols={[
                     ['Condition', (c) => <div><p className="font-semibold">{c.name}</p>{c.icd_code && <p className="font-mono text-xs text-slate-500">ICD-10 {c.icd_code}</p>}</div>],
@@ -117,11 +118,11 @@ export default function PatientChart({ patientId, role, headerActions }) {
           {tab === 'tests' && <Tests rec={rec} patientId={patientId} isDoctor={isDoctor} reload={reload} />}
           {tab === 'history' && (
             <div className="space-y-8">
-              <Section title="Immunizations" action={addBtn('immunizations', 'Add vaccine')}>
+              <Section title="Immunizations" action={canEdit && addBtn('immunizations', 'Add vaccine')}>
                 <ItemTable rows={rec.immunizations} type="immunizations" patientId={patientId} role={role} reload={reload}
                   cols={[['Vaccine', (i) => <span className="font-semibold">{i.vaccine}</span>], ['Dose', (i) => i.dose || '—'], ['Date', (i) => fmtDate(i.date)]]} />
               </Section>
-              <Section title="Procedures & surgeries" action={addBtn('procedures', 'Add procedure')}>
+              <Section title="Procedures & surgeries" action={canEdit && addBtn('procedures', 'Add procedure')}>
                 <ItemTable rows={rec.procedures} type="procedures" patientId={patientId} role={role} reload={reload}
                   cols={[['Procedure', (i) => <div><p className="font-semibold">{i.name}</p>{i.notes && <p className="text-xs text-slate-500">{i.notes}</p>}</div>], ['Date', (i) => fmtDate(i.date)]]} />
               </Section>
@@ -230,8 +231,8 @@ function Overview({ rec, patientId }) {
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <ReferenceLine y={130} stroke="#f43f5e" strokeDasharray="4 4" />
-                <Line type="monotone" dataKey="systolic" stroke="#6aa8f5" strokeWidth={2.5} dot={{ r: 3 }} />
-                <Line type="monotone" dataKey="diastolic" stroke="#b4d6fd" strokeWidth={2.5} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="systolic" stroke="#4fc3f7" strokeWidth={2.5} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="diastolic" stroke="#8fdcfb" strokeWidth={2.5} dot={{ r: 3 }} />
                 <Line type="monotone" dataKey="glucose" stroke="#a855f7" strokeWidth={2} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
@@ -245,7 +246,7 @@ function Overview({ rec, patientId }) {
                   <XAxis dataKey="date" fontSize={11} />
                   <YAxis fontSize={11} domain={['auto', 'auto']} unit=" kg" />
                   <Tooltip />
-                  <Line type="monotone" dataKey="weight" stroke="#8fc0fb" strokeWidth={2.5} dot={{ r: 4 }} />
+                  <Line type="monotone" dataKey="weight" stroke="#6fd2f9" strokeWidth={2.5} dot={{ r: 4 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -454,11 +455,12 @@ export function Documents({ docs, patientId, role, reload }) {
       toast.error(e.message);
     }
   };
+  const canUpload = role !== 'hospital';
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
         <p className="text-sm text-slate-500">Files are encrypted with AES-256-GCM and integrity-checked (SHA-256) on every access.</p>
-        <button className="btn-primary btn-sm" onClick={() => setOpen(true)}><Upload className="h-3.5 w-3.5" /> Upload</button>
+        {canUpload && <button className="btn-primary btn-sm" onClick={() => setOpen(true)}><Upload className="h-3.5 w-3.5" /> Upload</button>}
       </div>
       {docs.length === 0 ? <Empty title="No documents" text="Upload lab reports, prescriptions, scans or discharge summaries." icon={FileText} /> : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -483,7 +485,7 @@ export function Documents({ docs, patientId, role, reload }) {
           ))}
         </div>
       )}
-      <Modal open={open} onClose={() => setOpen(false)} title="Upload medical document">
+      <Modal open={canUpload && open} onClose={() => setOpen(false)} title="Upload medical document">
         <form onSubmit={submit} className="space-y-4">
           <Field label="Title"><input className="input" required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. CBC Report – Apollo Labs" /></Field>
           <div className="grid gap-4 sm:grid-cols-2">

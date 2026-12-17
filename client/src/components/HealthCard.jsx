@@ -160,9 +160,9 @@ function roundRect(g, x, y, w, h, r) {
 
 function drawGradient(g, y) {
   const grad = g.createLinearGradient(0, y, W, y + H);
-  grad.addColorStop(0, '#e7f2ff');
-  grad.addColorStop(0.5, '#e7f2ff');
-  grad.addColorStop(1, '#d3e6fe');
+  grad.addColorStop(0, '#d9f3fe');
+  grad.addColorStop(0.5, '#d9f3fe');
+  grad.addColorStop(1, '#b4e8fd');
   g.fillStyle = grad;
   roundRect(g, 0, y, W, H, 36);
   g.fill();
@@ -200,7 +200,7 @@ function drawFront(g, patient, qr, photo, y) {
   }
   g.fillStyle = '#0f172a';
   g.fillText(patient.name, textX, 260);
-  g.fillStyle = '#3e7bd4';
+  g.fillStyle = '#0277bd';
   g.font = '600 38px monospace';
   g.fillText(patient.health_id, textX, 320);
   g.font = '500 24px Inter, sans-serif';
@@ -220,9 +220,9 @@ function drawBack(g, patient, y) {
   g.save();
   g.translate(0, y);
   const grad = g.createLinearGradient(0, 0, W, H);
-  grad.addColorStop(0, '#f4f9ff');
-  grad.addColorStop(0.5, '#f4f9ff');
-  grad.addColorStop(1, '#e7f2ff');
+  grad.addColorStop(0, '#effaff');
+  grad.addColorStop(0.5, '#effaff');
+  grad.addColorStop(1, '#d9f3fe');
   g.fillStyle = grad;
   roundRect(g, 0, 0, W, H, 36);
   g.fill();
@@ -236,7 +236,7 @@ function drawBack(g, patient, y) {
   g.fillStyle = 'rgba(255,255,255,0.75)';
   roundRect(g, 56, 152, 430, 152, 20);
   g.fill();
-  g.fillStyle = '#3e7bd4';
+  g.fillStyle = '#0277bd';
   g.font = '700 16px Inter, sans-serif';
   g.fillText('EMERGENCY CONTACT', 80, 190);
   g.fillStyle = '#0f172a';
@@ -245,7 +245,7 @@ function drawBack(g, patient, y) {
     const nameLine = `${patient.emergency_name || 'Emergency contact'}${patient.emergency_relation ? ` (${patient.emergency_relation})` : ''}`;
     g.fillText(nameLine.slice(0, 30), 80, 232);
     g.font = '600 26px monospace';
-    g.fillStyle = '#3e7bd4';
+    g.fillStyle = '#0277bd';
     g.fillText(patient.emergency_phone, 80, 272);
   } else {
     g.font = '500 24px Inter, sans-serif';
@@ -256,7 +256,7 @@ function drawBack(g, patient, y) {
   g.fillStyle = 'rgba(255,255,255,0.75)';
   roundRect(g, 56, 324, 430, 170, 20);
   g.fill();
-  g.fillStyle = '#3e7bd4';
+  g.fillStyle = '#0277bd';
   g.font = '700 16px Inter, sans-serif';
   g.fillText('FIRST RESPONDERS', 80, 362);
   g.fillStyle = '#0f172a';
@@ -267,7 +267,7 @@ function drawBack(g, patient, y) {
   g.font = '500 18px Inter, sans-serif';
   g.fillText('When ON, scanning the QR shows life-saving info without login.', 80, 478, 380);
 
-  g.fillStyle = '#3e7bd4';
+  g.fillStyle = '#0277bd';
   g.font = '700 16px Inter, sans-serif';
   g.fillText('HOW TO USE THIS CARD', 530, 190);
   g.fillStyle = 'rgba(51,65,85,0.9)';
@@ -294,7 +294,7 @@ function drawBack(g, patient, y) {
   g.fillText('PATIENT SIGNATURE', 56, 578);
 
   g.textAlign = 'right';
-  g.fillStyle = '#3e7bd4';
+  g.fillStyle = '#0277bd';
   g.font = '600 22px monospace';
   g.fillText(patient.health_id, W - 56, 558);
   g.fillStyle = 'rgba(100,116,139,0.85)';

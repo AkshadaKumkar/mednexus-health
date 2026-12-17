@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import path from 'node:path';
 import {
-  Hospital, User, Doctor, Patient, Encounter, Appointment, Consent, AuditLog, Assignment, Document, TestRequest,
+  Hospital, User, Doctor, Patient, Encounter, Appointment, Consent, AuditLog, Assignment, Document, TestRequest, HospitalPatient,
   HOSPITAL_SERVICES, insert, update,
 } from '../db.js';
 import { authenticate, requireRole, HttpError, getPatientOr404 } from '../auth.js';
@@ -212,12 +212,20 @@ r.post('/patients', async (req, res) => {
 
 r.get('/patients', async (req, res) => {
   const h = req.user.hospital_id;
-  const [encIds, apptIds] = await Promise.all([
+  const [encIds, apptIds, scans] = await Promise.all([
     Encounter.distinct('patient_id', { hospital_id: h }),
     Appointment.distinct('patient_id', { hospital_id: h }),
+    HospitalPatient.find({ hospital_id: h }).lean(),
   ]);
-  const patients = await Patient.find({ $or: [{ registered_by_hospital: h }, { id: { $in: encIds } }, { id: { $in: apptIds } }] })
-    .sort({ created_at: -1 }).lean();
+  const scanMap = new Map(scans.map((s) => [s.patient_id, s]));
+  const patients = await Patient.find({
+    $or: [
+      { registered_by_hospital: h },
+      { id: { $in: encIds } },
+      { id: { $in: apptIds } },
+      { id: { $in: scans.map((s) => s.patient_id) } },
+    ],
+  }).lean();
   const users = await loadUsers([...new Set(patients.map((p) => p.user_id))]);
   const lastVisits = await lastVisitMap(patients.map((p) => p.id), { hospital_id: h });
   const assignments = await Assignment.find({ hospital_id: h, status: 'active', patient_id: { $in: patients.map((p) => p.id) } }).lean();
@@ -230,18 +238,22 @@ r.get('/patients', async (req, res) => {
     if (!assignMap.has(a.patient_id)) assignMap.set(a.patient_id, []);
     assignMap.get(a.patient_id).push({ doctor_id: a.doctor_id, name: doctorName.get(a.doctor_id) ?? null, created_at: a.created_at });
   }
-  res.json(patients.map((p) => {
+  const rows = patients.map((p) => {
     const u = users.get(p.user_id) || {};
+    const scan = scanMap.get(p.id);
     return {
       id: p.id, health_id: p.health_id, dob: p.dob, gender: p.gender, blood_group: p.blood_group, city: p.city,
       created_at: p.created_at, name: u.name ?? null, phone: u.phone ?? null, email: u.email ?? null,
       registered_here: p.registered_by_hospital === h,
+      scanned_here: !!scan, last_scanned_at: scan?.last_scanned_at ?? null,
       incomplete: !!p.incomplete, emergency: !!p.emergency, linked_to: p.linked_to ?? null,
       assigned_doctors: assignMap.get(p.id) || [],
       last_visit: lastVisits.get(p.id) ?? null,
       age: ageOf(p.dob),
     };
-  }));
+  });
+  rows.sort((a, b) => String(b.last_scanned_at || b.created_at || '').localeCompare(String(a.last_scanned_at || a.created_at || '')));
+  res.json(rows);
 });
 
 // ---------- Emergency (temporary) patient entry ----------
@@ -301,11 +313,21 @@ r.post('/patients/:id/link', async (req, res) => {
 });
 
 // ---------- Patient card scan & doctor assignment (front desk) ----------
+async function rememberHospitalPatient(hospitalId, patientId, userId) {
+  const now = new Date().toISOString();
+  await HospitalPatient.updateOne(
+    { hospital_id: hospitalId, patient_id: patientId },
+    { $set: { last_scanned_at: now, scanned_by: userId }, $setOnInsert: { created_at: now } },
+    { upsert: true },
+  );
+}
+
 r.get('/scan', async (req, res) => {
   const pid = await resolvePatientId(req.query.q);
   const full = await getPatientOr404(pid);
   const h = req.user.hospital_id;
-  await audit(req, 'PATIENT_LOOKUP', { entity: 'patient', entityId: pid, patientId: pid, details: { mode: 'front_desk_scan' } });
+  await rememberHospitalPatient(h, pid, req.user.id);
+  await audit(req, 'PATIENT_LOOKUP', { entity: 'patient', entityId: pid, patientId: pid, hospitalId: h, details: { mode: 'front_desk_scan' } });
   const [lastVisits, assignments, pendingTests] = await Promise.all([
     lastVisitMap([pid], { hospital_id: h }),
     Assignment.find({ patient_id: pid, hospital_id: h, status: 'active' }).lean(),
@@ -331,6 +353,7 @@ r.post('/assign', async (req, res) => {
   const { q, doctor_id } = z.object({ q: z.string().trim().min(1), doctor_id: z.coerce.number().int().positive() }).parse(req.body);
   const h = req.user.hospital_id;
   const pid = await resolvePatientId(q);
+  await rememberHospitalPatient(h, pid, req.user.id);
   const doctor = await Doctor.findOne({ id: doctor_id, hospital_id: h }).lean();
   if (!doctor) throw new HttpError(404, 'Doctor not found at this hospital');
   const docUser = await User.findOne({ id: doctor.user_id, role: 'doctor', status: 'active' }).select('id name').lean();

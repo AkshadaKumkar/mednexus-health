@@ -197,6 +197,7 @@ r.get('/:id/summary', async (req, res) => {
 
 r.post('/:id/chat', async (req, res) => {
   const pid = patientIdParam(req);
+  if (!['doctor', 'patient'].includes(req.user.role)) throw new HttpError(403, 'Clinical copilot is available to doctors and patients only');
   await assertClinicalAccess(req, pid);
   const { message, history } = z.object({ message: z.string().trim().min(1).max(2000), history: z.array(z.object({ role: z.string(), content: z.string() })).max(20).default([]) }).parse(req.body);
   res.json(await chat({ ctx: await buildContext(pid), message, history, role: req.user.role }));
@@ -235,6 +236,7 @@ r.post('/:id/items/:type', async (req, res) => {
   const pid = patientIdParam(req);
   const schema = ITEM_SCHEMAS[req.params.type];
   if (!schema) throw new HttpError(404, 'Unknown record type');
+  if (!['doctor', 'patient'].includes(req.user.role)) throw new HttpError(403, 'Only patients and doctors can add record entries');
   const access = await assertClinicalAccess(req, pid);
   const isPatient = req.user.role === 'patient';
   if (isPatient && !PATIENT_ADDABLE.has(req.params.type)) throw new HttpError(403, 'Only clinicians can add this record type');
@@ -250,6 +252,7 @@ r.patch('/:id/items/:type/:itemId', async (req, res) => {
   const pid = patientIdParam(req);
   const schema = ITEM_SCHEMAS[req.params.type];
   if (!schema) throw new HttpError(404, 'Unknown record type');
+  if (!['doctor', 'patient'].includes(req.user.role)) throw new HttpError(403, 'Only patients and doctors can change record entries');
   const access = await assertClinicalAccess(req, pid);
   const item = await ITEM_MODELS[req.params.type].findOne({ id: Number(req.params.itemId), patient_id: pid }).lean();
   if (!item) throw new HttpError(404, 'Record not found');
@@ -266,6 +269,7 @@ r.patch('/:id/items/:type/:itemId', async (req, res) => {
 r.delete('/:id/items/:type/:itemId', async (req, res) => {
   const pid = patientIdParam(req);
   if (!ITEM_SCHEMAS[req.params.type]) throw new HttpError(404, 'Unknown record type');
+  if (!['doctor', 'patient'].includes(req.user.role)) throw new HttpError(403, 'Only patients and doctors can delete record entries');
   await assertClinicalAccess(req, pid);
   const item = await ITEM_MODELS[req.params.type].findOne({ id: Number(req.params.itemId), patient_id: pid }).lean();
   if (!item) throw new HttpError(404, 'Record not found');
@@ -336,6 +340,7 @@ const upload = multer({
 
 r.post('/:id/documents', upload.single('file'), async (req, res) => {
   const pid = patientIdParam(req);
+  if (!['doctor', 'patient'].includes(req.user.role)) throw new HttpError(403, 'Only patients and doctors can upload documents');
   const access = await assertClinicalAccess(req, pid);
   if (!req.file) throw new HttpError(400, 'File is required');
   const meta = z.object({
