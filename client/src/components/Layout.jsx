@@ -17,6 +17,7 @@ import ErrorBoundary from './ErrorBoundary';
 const NAV = {
   patient: [
     { to: '/patient/card', label: 'Health Card', icon: IdCard },
+    { to: '/patient/appointments', label: 'Appointments', icon: CalendarDays },
     { to: '/patient/documents', label: 'Upload Documents', icon: Upload },
     { to: '/patient/consents', label: 'Consent & Sharing', icon: ShieldCheck },
   ],
@@ -55,9 +56,16 @@ const NAV = {
 export default function Layout() {
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('mnx_nav_collapsed') === '1');
   const loc = useLocation();
   useEffect(() => setMobileOpen(false), [loc.pathname]);
   const items = NAV[user.role] || [];
+  const toggleCollapsed = () =>
+    setCollapsed((c) => {
+      const next = !c;
+      localStorage.setItem('mnx_nav_collapsed', next ? '1' : '0');
+      return next;
+    });
 
   const sidebar = (
     <div className="flex h-full flex-col border-r border-blue-100 bg-blue-100 text-slate-600">
@@ -107,7 +115,7 @@ export default function Layout() {
 
   return (
     <div className="flex h-full">
-      <aside className="no-print hidden w-64 shrink-0 lg:block">{sidebar}</aside>
+      {!collapsed && <aside className="no-print hidden w-64 shrink-0 lg:block">{sidebar}</aside>}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-slate-900/60" onClick={() => setMobileOpen(false)} />
@@ -118,6 +126,9 @@ export default function Layout() {
         <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/80 px-4 backdrop-blur sm:px-6">
           <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+          <button className="hidden rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:inline-flex" onClick={toggleCollapsed} aria-label={collapsed ? 'Open menu' : 'Close menu'} title={collapsed ? 'Open menu' : 'Close menu'}>
+            {collapsed ? <Menu className="h-5 w-5" /> : <X className="h-5 w-5" />}
           </button>
           <div className="flex-1" />
           <span className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 sm:flex">
