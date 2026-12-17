@@ -164,31 +164,31 @@ export default function Landing() {
             <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Care made simple for every role</h2>
             <p className="mt-4 text-blue-100">Choose how you want to use MedNexus — register in minutes or sign in to your existing account.</p>
           </div>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
+          <div className="mx-auto mt-10 grid max-w-5xl gap-5 md:grid-cols-3">
             {ROLE_CARDS.map((r) => (
-              <div key={r.id} className="group flex flex-col overflow-hidden rounded-3xl border-2 border-white bg-white shadow-xl shadow-blue-900/20 transition duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-blue-900/30">
-                <div className="relative h-48 overflow-hidden bg-blue-100">
+              <div key={r.id} className="group flex flex-col overflow-hidden rounded-2xl border-2 border-white bg-white shadow-lg shadow-blue-900/20 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-900/30">
+                <div className="relative h-36 overflow-hidden bg-blue-100">
                   <img src={r.image} alt={r.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" />
                   <div className="absolute inset-0 bg-gradient-to-t from-blue-400/25 via-transparent to-transparent" />
-                  <span className="absolute top-4 left-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-blue-600 shadow-lg">
-                    <r.icon className="h-5 w-5" />
+                  <span className="absolute top-3 left-3 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-blue-600 shadow-lg">
+                    <r.icon className="h-4 w-4" />
                   </span>
                 </div>
-                <div className="flex flex-1 flex-col p-6">
-                  <h3 className="text-xl font-extrabold text-slate-900">{r.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{r.desc}</p>
-                  <ul className="mt-4 flex-1 space-y-1.5 text-sm text-slate-700">
+                <div className="flex flex-1 flex-col p-5">
+                  <h3 className="text-lg font-extrabold text-slate-900">{r.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{r.desc}</p>
+                  <ul className="mt-3 flex-1 space-y-1 text-xs text-slate-700">
                     {r.points.map((p) => (
                       <li key={p} className="flex items-center gap-2">
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" /> {p}
                       </li>
                     ))}
                   </ul>
-                  <Link to={`/register?tab=${r.id}`} className="btn-primary mt-6 w-full">
-                    {r.registerLabel} <ArrowRight className="h-4 w-4" />
+                  <Link to={`/register?tab=${r.id}`} className="btn-primary btn-sm mt-4 w-full">
+                    {r.registerLabel} <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
-                  <Link to={`/login?role=${r.id}`} className="mt-3 flex items-center justify-center gap-1.5 text-sm font-semibold text-blue-700 transition hover:text-blue-800 hover:underline">
-                    <LogIn className="h-3.5 w-3.5" /> {r.loginLabel}
+                  <Link to={`/login?role=${r.id}`} className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-blue-700 transition hover:text-blue-800 hover:underline">
+                    <LogIn className="h-3 w-3" /> {r.loginLabel}
                   </Link>
                 </div>
               </div>
@@ -270,43 +270,43 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="bg-blue-50 text-slate-600">
+      <footer className="bg-blue-700 text-blue-100">
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
           <div className="grid gap-10 md:grid-cols-4">
             <div className="md:col-span-2">
-              <Logo />
+              <Logo light />
               <p className="mt-4 max-w-sm text-sm leading-relaxed">
                 A connected health record network built around the patient — one secure QR health card that works across every participating hospital and lab.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 {['Consent-based sharing', 'AES-256 encrypted', 'Audit trail'].map((t) => (
-                  <span key={t} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-700 ring-1 ring-blue-100">
-                    <ShieldCheck className="h-3.5 w-3.5 text-blue-600" /> {t}
+                  <span key={t} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white ring-1 ring-white/20">
+                    <ShieldCheck className="h-3.5 w-3.5 text-blue-100" /> {t}
                   </span>
                 ))}
               </div>
             </div>
             <div>
-              <p className="text-xs font-bold tracking-widest text-slate-900 uppercase">Quick links</p>
+              <p className="text-xs font-bold tracking-widest text-white uppercase">Quick links</p>
               <ul className="mt-4 space-y-2.5 text-sm">
-                <li><a href="#home" className="hover:text-blue-700">Home</a></li>
-                <li><a href="#services" className="hover:text-blue-700">Services</a></li>
-                <li><a href="#insights" className="hover:text-blue-700">Health insights</a></li>
-                <li><Link to="/login" className="hover:text-blue-700">Login</Link></li>
-                <li><Link to="/register" className="hover:text-blue-700">Sign up</Link></li>
+                <li><a href="#home" className="hover:text-white">Home</a></li>
+                <li><a href="#services" className="hover:text-white">Services</a></li>
+                <li><a href="#insights" className="hover:text-white">Health insights</a></li>
+                <li><Link to="/login" className="hover:text-white">Login</Link></li>
+                <li><Link to="/register" className="hover:text-white">Sign up</Link></li>
               </ul>
             </div>
             <div>
-              <p className="text-xs font-bold tracking-widest text-slate-900 uppercase">Get started</p>
+              <p className="text-xs font-bold tracking-widest text-white uppercase">Get started</p>
               <ul className="mt-4 space-y-2.5 text-sm">
-                <li><Link to="/register?tab=patient" className="hover:text-blue-700">Register as Patient</Link></li>
-                <li><Link to="/register?tab=hospital" className="hover:text-blue-700">Register as Hospital</Link></li>
-                <li><Link to="/register?tab=lab" className="hover:text-blue-700">Register as Lab</Link></li>
-                <li><Link to="/login?role=hospital" className="hover:text-blue-700">Hospital &amp; doctor login</Link></li>
+                <li><Link to="/register?tab=patient" className="hover:text-white">Register as Patient</Link></li>
+                <li><Link to="/register?tab=hospital" className="hover:text-white">Register as Hospital</Link></li>
+                <li><Link to="/register?tab=lab" className="hover:text-white">Register as Lab</Link></li>
+                <li><Link to="/login?role=hospital" className="hover:text-white">Hospital &amp; doctor login</Link></li>
               </ul>
             </div>
           </div>
-          <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-blue-100 pt-6 text-xs text-slate-500 sm:flex-row">
+          <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/20 pt-6 text-xs text-blue-200 sm:flex-row">
             <p>© {new Date().getFullYear()} MedNexus Health Network. All rights reserved.</p>
             <p>MedNexus supports clinical review and does not replace professional medical judgment.</p>
           </div>

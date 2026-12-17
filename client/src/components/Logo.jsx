@@ -10,7 +10,7 @@ export default function Logo({ to = '/', light = false, size = 'md', showText = 
       </span>
       {showText && (
         <span className={`text-xl font-extrabold tracking-tight ${light ? 'text-white' : 'text-slate-900'}`}>
-          Med<span className="text-blue-600">Nexus</span>
+          Med<span className={light ? 'text-blue-100' : 'text-blue-600'}>Nexus</span>
         </span>
       )}
     </Link>
