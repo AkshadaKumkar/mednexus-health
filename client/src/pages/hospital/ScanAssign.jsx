@@ -81,7 +81,7 @@ export default function HospitalScan() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Scan & Assign" subtitle="Scan a health card, assign a doctor, or register an emergency patient" icon={ScanLine}
+      <PageHeader title="Scan & Assign" subtitle="Scan a health card, open the full patient record, or register an emergency patient" icon={ScanLine}
         actions={<button className="btn-danger" onClick={() => setModal('emergency')}><Siren className="h-4 w-4" /> Emergency entry</button>} />
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="card space-y-4 p-5 sm:p-6 lg:col-span-2">
@@ -111,7 +111,7 @@ export default function HospitalScan() {
             <div className="card flex h-full min-h-72 flex-col items-center justify-center p-8 text-center text-slate-500">
               <ScanLine className="h-12 w-12 text-slate-300" />
               <p className="mt-3 font-semibold text-slate-700">No patient selected</p>
-              <p className="text-sm">Scan a health card, enter a Health ID or pick a patient from the list below to assign a doctor or open their full record — history, visits, labs and documents.</p>
+              <p className="text-sm">Scan a health card, enter a Health ID or pick a patient from the list below to open their full record — history, visits, labs and documents.</p>
             </div>
           ) : (
             <div className="card overflow-hidden">
