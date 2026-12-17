@@ -183,11 +183,12 @@ export function Table({ columns, rows, empty, rowKey = 'id', onRowClick }) {
     <div className="overflow-x-auto scrollbar-thin">
       <table className="min-w-full divide-y divide-slate-100">
         <thead className="bg-slate-50/70">
-          <tr>{columns.map((c) => <th key={c.key || c.label} className={clsx('th', c.className)}>{c.label}</th>)}</tr>
+          <tr><th className="th w-16">Sr. No.</th>{columns.map((c) => <th key={c.key || c.label} className={clsx('th', c.className)}>{c.label}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((r, i) => (
             <tr key={r[rowKey] ?? i} className={clsx('transition', onRowClick && 'cursor-pointer hover:bg-sky-50/40')} onClick={() => onRowClick?.(r)}>
+              <td className="td w-16 font-semibold text-slate-500">{i + 1}</td>
               {columns.map((c) => (
                 <td key={c.key || c.label} className={clsx('td', c.className)}>{c.render ? c.render(r) : r[c.key] ?? '—'}</td>
               ))}

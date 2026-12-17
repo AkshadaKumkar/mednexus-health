@@ -101,10 +101,11 @@ export default function PatientConsents() {
         {history.length ? (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-100">
-              <thead className="bg-slate-50"><tr><th className="th">Doctor</th><th className="th">Purpose</th><th className="th">Status</th><th className="th">Decided</th></tr></thead>
+              <thead className="bg-slate-50"><tr><th className="th w-16">Sr. No.</th><th className="th">Doctor</th><th className="th">Purpose</th><th className="th">Status</th><th className="th">Decided</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
-                {history.map((c) => (
+                {history.map((c, i) => (
                   <tr key={c.id}>
+                    <td className="td w-16 font-semibold text-slate-500">{i + 1}</td>
                     <td className="td"><p className="font-semibold">Dr. {c.doctor_name}</p><p className="text-xs text-slate-500">{c.hospital_name}</p></td>
                     <td className="td">{c.emergency ? <span className="text-rose-700">Emergency: {c.reason}</span> : c.purpose}</td>
                     <td className="td"><StatusBadge status={c.effective_status} /></td>

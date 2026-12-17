@@ -87,13 +87,9 @@ r.get('/doctors', async (req, res) => {
   res.json(rows);
 });
 
-// Hospital-admin view of a doctor's workspace (dashboard, appointments, recent consultations).
-r.get('/doctors/:doctorId/dashboard', async (req, res) => {
-  const h = req.user.hospital_id;
-  const doctor = await Doctor.findOne({ id: Number(req.params.doctorId), hospital_id: h }).lean();
-  if (!doctor) throw new HttpError(404, 'Doctor not found at this hospital');
+async function buildDoctorWorkspace(doctor, h) {
   const du = await User.findOne({ id: doctor.user_id, role: 'doctor', hospital_id: h }).select('id name email phone status last_login created_at').lean();
-  if (!du) throw new HttpError(404, 'Doctor account not found');
+  if (!du) return null;
   const today = new Date().toISOString().slice(0, 10);
   const now = new Date().toISOString();
   const monthStart = `${monthKey()}-01`;
@@ -126,9 +122,7 @@ r.get('/doctors/:doctorId/dashboard', async (req, res) => {
     { $sort: { _id: 1 } },
   ]);
 
-  await audit(req, 'DOCTOR_WORKSPACE_VIEWED', { entity: 'doctor', entityId: doctor.id, details: { doctor: du.name }, hospitalId: h });
-
-  res.json({
+  return {
     doctor: { ...doctor, name: du.name, email: du.email, phone: du.phone, status: du.status, last_login: du.last_login, user_created_at: du.created_at, hospital },
     stats: {
       activePatients: activePatients.length,
@@ -148,7 +142,28 @@ r.get('/doctors/:doctorId/dashboard', async (req, res) => {
       return { id: e.id, date: e.date, type: e.type, diagnosis: e.diagnosis, patient_id: e.patient_id, patient_name: p ? recentUsers.get(p.user_id)?.name ?? null : null, health_id: p?.health_id ?? null };
     }),
     activity: activity.map((a) => ({ month: a._id, visits: a.visits })),
-  });
+  };
+}
+
+// Hospital-admin view of a doctor's workspace (dashboard, appointments, recent consultations).
+r.get('/doctors/:doctorId/dashboard', async (req, res) => {
+  const h = req.user.hospital_id;
+  const doctor = await Doctor.findOne({ id: Number(req.params.doctorId), hospital_id: h }).lean();
+  if (!doctor) throw new HttpError(404, 'Doctor not found at this hospital');
+  const data = await buildDoctorWorkspace(doctor, h);
+  if (!data) throw new HttpError(404, 'Doctor account not found');
+  await audit(req, 'DOCTOR_WORKSPACE_VIEWED', { entity: 'doctor', entityId: doctor.id, details: { doctor: data.doctor.name }, hospitalId: h });
+  res.json(data);
+});
+
+// All doctor workspaces at the hospital in one payload (no manual doctor selection).
+r.get('/doctors-dashboard', async (req, res) => {
+  const h = req.user.hospital_id;
+  const doctors = await Doctor.find({ hospital_id: h }).lean();
+  const rows = (await Promise.all(doctors.map((d) => buildDoctorWorkspace(d, h)))).filter(Boolean);
+  rows.sort((a, b) => String(a.doctor.name || '').localeCompare(String(b.doctor.name || '')));
+  await audit(req, 'DOCTOR_WORKSPACES_VIEWED', { entity: 'hospital', entityId: h, details: { doctors: rows.length }, hospitalId: h });
+  res.json(rows);
 });
 
 r.post('/doctors', async (req, res) => {
@@ -187,6 +202,24 @@ r.patch('/doctors/:userId', async (req, res) => {
     await audit(req, `DOCTOR_${status.toUpperCase()}`, { entity: 'user', entityId: u.id, details: { name: u.name } });
     if (status === 'active') await notify(u.id, { type: 'success', title: 'Account verified', body: 'Your license has been verified. Welcome aboard!' });
   }
+  res.json({ ok: true });
+});
+
+r.delete('/doctors/:userId', async (req, res) => {
+  const h = req.user.hospital_id;
+  const u = await User.findOne({ id: Number(req.params.userId), role: 'doctor', hospital_id: h }).select('id name').lean();
+  if (!u) throw new HttpError(404, 'Doctor not found');
+  const d = await Doctor.findOne({ user_id: u.id, hospital_id: h }).lean();
+  if (!d) throw new HttpError(404, 'Doctor profile not found');
+  const now = new Date().toISOString();
+  await Promise.all([
+    Assignment.deleteMany({ doctor_id: d.id }),
+    Consent.updateMany({ doctor_id: d.id, status: { $in: ['approved', 'pending'] } }, { $set: { status: 'revoked', decided_at: now } }),
+    Appointment.updateMany({ doctor_id: d.id, status: { $in: ['requested', 'confirmed'] } }, { $set: { doctor_id: null } }),
+    Doctor.deleteOne({ id: d.id }),
+    User.deleteOne({ id: u.id }),
+  ]);
+  await audit(req, 'DOCTOR_DELETED', { entity: 'user', entityId: u.id, details: { name: u.name, doctor_id: d.id, specialization: d.specialization }, hospitalId: h });
   res.json({ ok: true });
 });
 

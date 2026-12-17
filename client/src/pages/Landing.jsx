@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   QrCode, ShieldCheck, Brain, Building2, HeartPulse, UserRound, ArrowRight,
-  FlaskConical, LogIn, Menu, X, Stethoscope, FileText, Lock, Siren, Activity,
-  ClipboardList, Sparkles, CalendarClock,
+  FlaskConical, LogIn, Menu, X, Stethoscope, Lock, Activity, Sparkles,
 } from 'lucide-react';
 import Logo from '../components/Logo';
 import { Modal } from '../components/ui';
@@ -46,15 +45,6 @@ const SERVICES = [
     text: 'Concise history summaries, risk scoring, abnormal-lab detection and a clinical copilot that answers questions about the record.',
     tag: 'Smarter decisions',
   },
-];
-
-const CAPABILITIES = [
-  { icon: ShieldCheck, title: 'Consent-first sharing', text: 'Patients approve every doctor request in-app or with a one-time code.' },
-  { icon: Siren, title: 'Emergency break-glass', text: 'Audited emergency access keeps critical history available when seconds matter.' },
-  { icon: FileText, title: 'Encrypted documents', text: 'Prescriptions, scans and lab reports are AES-256 encrypted with SHA-256 integrity checks.' },
-  { icon: ClipboardList, title: 'Lab test workflow', text: 'Doctors order tests, labs receive requests and results land straight on the patient record.' },
-  { icon: CalendarClock, title: 'Appointments & visits', text: 'Booking requests, consultation history and visit trends in one timeline.' },
-  { icon: Lock, title: 'Tamper-evident ledger', text: 'Every access and update is hash-chained, so nothing can be quietly edited or deleted.' },
 ];
 
 const ARTICLES = [
@@ -176,8 +166,8 @@ export default function Landing() {
           </div>
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {ROLE_CARDS.map((r) => (
-              <div key={r.id} className="group flex flex-col overflow-hidden rounded-3xl border-2 border-blue-100 bg-white shadow-lg shadow-blue-100/60 transition duration-300 hover:-translate-y-1.5 hover:border-blue-300 hover:shadow-xl hover:shadow-blue-100">
-                <div className="relative h-48 overflow-hidden bg-blue-100">
+              <div key={r.id} className="group flex flex-col overflow-hidden rounded-3xl border-2 border-blue-200 bg-blue-100 shadow-lg shadow-blue-100/60 transition duration-300 hover:-translate-y-1.5 hover:border-blue-300 hover:shadow-xl hover:shadow-blue-100">
+                <div className="relative h-48 overflow-hidden bg-blue-200">
                   <img src={r.image} alt={r.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" />
                   <div className="absolute inset-0 bg-gradient-to-t from-blue-400/25 via-transparent to-transparent" />
                   <span className="absolute top-4 left-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-blue-600 shadow-lg">
@@ -228,19 +218,6 @@ export default function Landing() {
                 </div>
                 <h3 className="mt-5 text-lg font-bold text-slate-900">{s.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">{s.text}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {CAPABILITIES.map((c) => (
-              <div key={c.title} className="flex gap-3 rounded-2xl border border-blue-100/80 bg-white p-4 transition hover:border-blue-200 hover:shadow-md hover:shadow-blue-50">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                  <c.icon className="h-5 w-5" />
-                </span>
-                <div>
-                  <p className="font-bold text-slate-900">{c.title}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-slate-600">{c.text}</p>
-                </div>
               </div>
             ))}
           </div>

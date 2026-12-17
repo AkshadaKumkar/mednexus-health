@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Stethoscope, UserPlus, Check, Ban, RotateCcw, Copy } from 'lucide-react';
+import { Stethoscope, UserPlus, Check, Ban, RotateCcw, Copy, Phone, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useFetch, fmtDate, timeAgo } from '../../lib/utils';
 import { PageHeader, PageLoader, Table, StatusBadge, Avatar, Modal, Field, Alert } from '../../components/ui';
@@ -35,6 +35,16 @@ export default function HospitalDoctors() {
       toast.error(e.message);
     }
   };
+  const removeDoctor = async (d) => {
+    if (!confirm(`Delete Dr. ${d.name}? Their account, patient assignments and access will be removed permanently.`)) return;
+    try {
+      await api.del(`/hospital/doctors/${d.user_id}`);
+      toast.success(`Dr. ${d.name} deleted`);
+      reload();
+    } catch (e) {
+      toast.error(e.message);
+    }
+  };
   return (
     <div>
       <PageHeader title="Doctors" subtitle="Verify licenses and manage your medical staff" icon={Stethoscope}
@@ -48,6 +58,7 @@ export default function HospitalDoctors() {
             { key: 'name', label: 'Doctor', render: (d) => <div className="flex items-center gap-3"><Avatar name={d.name} className="h-9 w-9 text-xs" /><div><p className="font-semibold">Dr. {d.name}</p><p className="text-xs text-slate-500">{d.email}</p></div></div> },
             { key: 'specialization', label: 'Specialization', render: (d) => <div><p>{d.specialization}</p><p className="text-xs text-slate-500">{d.qualification} · {d.experience_years} yrs</p></div> },
             { key: 'license_no', label: 'License', render: (d) => <span className="font-mono text-xs">{d.license_no}</span> },
+            { key: 'phone', label: 'Phone', render: (d) => (d.phone ? <div className="flex items-center gap-1.5"><span className="font-semibold text-slate-800">{d.phone}</span><a href={`tel:${d.phone}`} className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-teal-200 ring-inset hover:bg-teal-100" aria-label={`Call Dr. ${d.name}`}><Phone className="h-3 w-3" /> Call</a></div> : '—') },
             { key: 'encounters', label: 'Visits' },
             {
               key: 'duty_status', label: 'Duty', render: (d) => (
@@ -62,10 +73,11 @@ export default function HospitalDoctors() {
             { key: 'status', label: 'Status', render: (d) => <StatusBadge status={d.status} /> },
             {
               key: 'actions', label: '', className: 'text-right', render: (d) => (
-                <div className="flex justify-end gap-1">
+                <div className="flex flex-wrap justify-end gap-1">
                   {d.status === 'pending' && <><button className="btn-ghost btn-sm text-emerald-700" onClick={() => setStatus(d, 'active')}><Check className="h-3.5 w-3.5" /> Verify</button><button className="btn-ghost btn-sm text-rose-600" onClick={() => setStatus(d, 'rejected')}><Ban className="h-3.5 w-3.5" /> Reject</button></>}
                   {d.status === 'active' && <button className="btn-ghost btn-sm text-rose-600" onClick={() => setStatus(d, 'suspended')}><Ban className="h-3.5 w-3.5" /> Suspend</button>}
                   {['suspended', 'rejected'].includes(d.status) && <button className="btn-ghost btn-sm" onClick={() => setStatus(d, 'active')}><RotateCcw className="h-3.5 w-3.5" /> Reactivate</button>}
+                  <button className="btn-ghost btn-sm text-rose-600 hover:bg-rose-50" onClick={() => removeDoctor(d)} aria-label={`Delete Dr. ${d.name}`}><Trash2 className="h-3.5 w-3.5" /> Delete</button>
                 </div>
               ),
             },

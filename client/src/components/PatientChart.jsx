@@ -191,10 +191,11 @@ function ItemTable({ rows, cols, type, patientId, role, reload, doctorActions })
     <>
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-slate-100">
-          <thead className="bg-slate-50"><tr>{cols.map(([h]) => <th key={h} className="th">{h}</th>)}<th className="th">Source</th><th className="th no-print" /></tr></thead>
+          <thead className="bg-slate-50"><tr><th className="th w-14">Sr. No.</th>{cols.map(([h]) => <th key={h} className="th">{h}</th>)}<th className="th">Source</th><th className="th no-print" /></tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.map((r) => (
+            {rows.map((r, i) => (
               <tr key={r.id} className={clsx(r.status && ['resolved', 'stopped', 'completed'].includes(r.status) && 'opacity-60')}>
+                <td className="td w-14 font-semibold text-slate-500">{i + 1}</td>
                 {cols.map(([h, fn]) => <td key={h} className="td">{fn(r)}</td>)}
                 <td className="td"><Provenance item={r} /></td>
                 <td className="td no-print text-right whitespace-nowrap">
