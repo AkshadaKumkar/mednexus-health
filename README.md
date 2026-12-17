@@ -77,24 +77,17 @@ One QR health card per patient, one consented record across every hospital.
 
 Open http://localhost:5173.
 
-Demo data seeds automatically the first time the API connects to an empty database.
-To wipe and reseed: `npm run seed`.
+The database starts empty (no demo records). To load the demo dataset for development, run `npm run seed` (or start the API with `SEED_DEMO=1` to seed an empty database automatically).
 
 Production: `npm run build && npm start` (served on the `PORT` from `server/.env`, 5000 by default).
 
-## Demo accounts
+## Network admin account
 
 | Role | Email | Password |
 |---|---|---|
-| Super admin | admin@mednexus.health | Admin@123 |
-| Hospital admin | admin@lifeline.in | Hospital@123 |
-| Doctor | dr.ananya@lifeline.in | Doctor@123 |
-| Doctor (other hospital) | dr.rohan@sanjeevani.in | Doctor@123 |
-| Diagnostic lab | lab@primedx.in / LAB-PUN-0001 | Lab@123 |
-| Lab awaiting approval | lab@citycare.in / LAB-PUN-0002 | Lab@123 |
-| Patient | rahul@mednexus.health | Patient@123 |
+| Super admin | admin@gmail.com | admin@123 |
 
-The login page also has one-click demo buttons. Patients can use **Patient OTP** with the seeded mobile `+91 98765 43210` (the demo OTP is shown on screen — no SMS gateway is connected). Hospitals sign in with `HSP-…` / license number, labs with `LAB-…` / license number.
+Hospitals and labs register from the public site and are activated after this Network Admin approves them. Patients can register with mobile OTP (the code is shown on screen — no SMS gateway is connected). Hospitals sign in with their email, `HSP-…` code or license number; labs with their email, `LAB-…` code or license number.
 
 ## Configuration
 

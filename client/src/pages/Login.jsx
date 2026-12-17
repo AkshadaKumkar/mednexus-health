@@ -1,18 +1,11 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { LogIn, UserRound, Building2, FlaskConical, ShieldCheck, Smartphone, KeyRound, ArrowLeft, ArrowRight, Stethoscope } from 'lucide-react';
+import { LogIn, Smartphone, KeyRound, ArrowLeft, ArrowRight, Stethoscope } from 'lucide-react';
 import Logo from '../components/Logo';
 import { useAuth, HOME } from '../lib/auth';
 import { api } from '../lib/api';
 import { Field } from '../components/ui';
-
-const DEMO = [
-  { label: 'Patient', icon: UserRound, email: 'rahul@mednexus.health', password: 'Patient@123' },
-  { label: 'Hospital', icon: Building2, email: 'admin@lifeline.in', password: 'Hospital@123' },
-  { label: 'Lab', icon: FlaskConical, email: 'lab@primedx.in', password: 'Lab@123' },
-  { label: 'Network Admin', icon: ShieldCheck, email: 'admin@mednexus.health', password: 'Admin@123' },
-];
 
 const ROLE_LOGIN = {
   patient: { title: 'Patient login', sub: 'Sign in to see your health card, basic details and upload documents.' },
@@ -101,16 +94,6 @@ export default function Login() {
         <span>Doctors sign in here using the email and password created for them by their hospital.</span>
       </div>
       <p className="mt-5 text-center text-sm text-slate-600">New to MedNexus? <Link to="/register" className="font-semibold text-blue-700 hover:underline">Create an account</Link></p>
-      <div className="mt-8 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
-        <p className="mb-3 text-xs font-bold tracking-wide text-slate-500 uppercase">Demo accounts — click to fill</p>
-        <div className="grid grid-cols-2 gap-2">
-          {DEMO.map((d) => (
-            <button key={d.label} type="button" onClick={() => { setMode('password'); setForm({ ...form, email: d.email, password: d.password }); }} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs font-semibold text-slate-700 transition hover:border-sky-300 hover:bg-sky-50">
-              <d.icon className="h-4 w-4 text-blue-600" /> {d.label}
-            </button>
-          ))}
-        </div>
-      </div>
     </AuthShell>
   );
 }

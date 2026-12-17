@@ -77,7 +77,7 @@ try {
 mongoose.connection.on('disconnected', () => console.warn('  MongoDB connection lost — retrying…'));
 mongoose.connection.on('reconnected', () => console.log('  MongoDB reconnected'));
 
-await seedIfEmpty();
+if (process.env.SEED_DEMO === '1') await seedIfEmpty();
 
 const server = app.listen(config.port, () => {
   console.log(`  MedNexus API running at http://localhost:${config.port}`);
