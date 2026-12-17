@@ -17,6 +17,7 @@ import ErrorBoundary from './ErrorBoundary';
 const NAV = {
   patient: [
     { to: '/patient/card', label: 'Health Card', icon: IdCard },
+    { to: '/patient/records', label: 'My Health Records', icon: FileHeart },
     { to: '/patient/appointments', label: 'Appointments', icon: CalendarDays },
     { to: '/patient/documents', label: 'Upload Documents', icon: Upload },
     { to: '/patient/consents', label: 'Consent & Sharing', icon: ShieldCheck },
