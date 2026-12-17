@@ -87,6 +87,12 @@ Production: `npm run build && npm start` (served on the `PORT` from `server/.env
 |---|---|---|
 | Super admin | admin@gmail.com | admin@123 |
 
+Create or reset the Network Admin account in the configured database:
+
+```bash
+npm --prefix server run create-admin -- admin@example.com "YourPass123" "Network Administrator" "+91 98765 43210"
+```
+
 Hospitals and labs register from the public site and are activated after this Network Admin approves them. Patients can register with mobile OTP (the code is shown on screen — no SMS gateway is connected). Hospitals sign in with their email, `HSP-…` code or license number; labs with their email, `LAB-…` code or license number.
 
 ## Configuration
