@@ -315,11 +315,9 @@ r.post('/patients/:id/link', async (req, res) => {
 // ---------- Patient card scan & doctor assignment (front desk) ----------
 async function rememberHospitalPatient(hospitalId, patientId, userId) {
   const now = new Date().toISOString();
-  await HospitalPatient.updateOne(
-    { hospital_id: hospitalId, patient_id: patientId },
-    { $set: { last_scanned_at: now, scanned_by: userId }, $setOnInsert: { created_at: now } },
-    { upsert: true },
-  );
+  const existing = await HospitalPatient.findOne({ hospital_id: hospitalId, patient_id: patientId }).lean();
+  if (existing) await update(HospitalPatient, existing.id, { last_scanned_at: now, scanned_by: userId });
+  else await insert(HospitalPatient, { hospital_id: hospitalId, patient_id: patientId, scanned_by: userId, last_scanned_at: now });
 }
 
 r.get('/scan', async (req, res) => {
