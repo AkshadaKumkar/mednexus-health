@@ -157,17 +157,17 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="roles" className="scroll-mt-24 bg-white py-16 sm:py-20">
+      <section id="roles" className="scroll-mt-24 bg-blue-700 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-bold tracking-wider text-blue-600 uppercase">Get started</p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">Care made simple for every role</h2>
-            <p className="mt-4 text-slate-600">Choose how you want to use MedNexus — register in minutes or sign in to your existing account.</p>
+            <p className="text-sm font-bold tracking-wider text-blue-100 uppercase">Get started</p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Care made simple for every role</h2>
+            <p className="mt-4 text-blue-100">Choose how you want to use MedNexus — register in minutes or sign in to your existing account.</p>
           </div>
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {ROLE_CARDS.map((r) => (
-              <div key={r.id} className="group flex flex-col overflow-hidden rounded-3xl border-2 border-blue-200 bg-blue-100 shadow-lg shadow-blue-100/60 transition duration-300 hover:-translate-y-1.5 hover:border-blue-300 hover:shadow-xl hover:shadow-blue-100">
-                <div className="relative h-48 overflow-hidden bg-blue-200">
+              <div key={r.id} className="group flex flex-col overflow-hidden rounded-3xl border-2 border-white bg-white shadow-xl shadow-blue-900/20 transition duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-blue-900/30">
+                <div className="relative h-48 overflow-hidden bg-blue-100">
                   <img src={r.image} alt={r.title} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" loading="lazy" />
                   <div className="absolute inset-0 bg-gradient-to-t from-blue-400/25 via-transparent to-transparent" />
                   <span className="absolute top-4 left-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-blue-600 shadow-lg">
@@ -194,13 +194,13 @@ export default function Landing() {
               </div>
             ))}
           </div>
-          <p className="mt-6 text-center text-sm text-slate-500">
-            Are you a doctor? Doctors added by a hospital sign in from the <Link to="/login?role=hospital" className="font-semibold text-blue-700 hover:underline">Hospital login</Link>.
+          <p className="mt-6 text-center text-sm text-blue-100">
+            Are you a doctor? Doctors added by a hospital sign in from the <Link to="/login?role=hospital" className="font-semibold text-white underline hover:text-blue-50">Hospital login</Link>.
           </p>
         </div>
       </section>
 
-      <section id="services" className="scroll-mt-24 border-y border-blue-100 bg-blue-50/50 py-16 sm:py-20">
+      <section id="services" className="scroll-mt-24 border-y border-blue-100 bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-sm font-bold tracking-wider text-blue-600 uppercase">Our services</p>
