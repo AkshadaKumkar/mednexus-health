@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import {
   LayoutDashboard, IdCard, FileHeart, ShieldCheck, CalendarDays, History, UserCog, Users, ScanLine, Building2,
   Stethoscope, ScrollText, Bell, LogOut, Menu, X, Settings, Bot, CheckCheck, AlertTriangle, Upload, FileText, FlaskConical,
-  Activity,
+  Activity, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { api, subscribe } from '../lib/api';
@@ -68,47 +68,65 @@ export default function Layout() {
       return next;
     });
 
-  const sidebar = (
-    <div className="flex h-full flex-col border-r border-blue-100 bg-blue-100 text-slate-600">
-      <div className="flex h-16 shrink-0 items-center px-5">
-        <Logo to={items[0]?.to} />
+  const sidebar = (collapsedView, showToggle = false) => (
+    <div className={clsx('relative flex h-full flex-col border-r border-blue-100 bg-blue-100 text-slate-600', collapsedView && 'items-center')}>
+      {showToggle && (
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-label={collapsedView ? 'Open menu' : 'Close menu'}
+          title={collapsedView ? 'Open menu' : 'Close menu'}
+          className="absolute top-20 -right-3 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-blue-200 bg-white text-blue-700 shadow-md transition hover:bg-blue-50"
+        >
+          {collapsedView ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+        </button>
+      )}
+      <div className={clsx('flex h-16 shrink-0 items-center', collapsedView ? 'justify-center px-2' : 'px-5')}>
+        <Logo to={items[0]?.to} showText={!collapsedView} />
       </div>
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-2 scrollbar-thin">
+      <nav className={clsx('flex-1 space-y-1 overflow-y-auto pb-2 scrollbar-thin', collapsedView ? 'px-2' : 'px-3')}>
         {items.map((n) => (
           <NavLink
             key={n.to}
             to={n.to}
             end={n.end}
+            title={collapsedView ? n.label : undefined}
             className={({ isActive }) =>
-              clsx('flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition', isActive ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-100' : 'hover:bg-white/70 hover:text-blue-800')
+              clsx('flex items-center rounded-lg py-2.5 text-sm font-medium transition', collapsedView ? 'justify-center px-0' : 'gap-3 px-3', isActive ? 'bg-white text-blue-700 shadow-sm ring-1 ring-blue-100' : 'hover:bg-white/70 hover:text-blue-800')
             }
           >
-            <n.icon className="h-[18px] w-[18px]" />
-            {n.label}
+            <n.icon className={clsx('shrink-0', collapsedView ? 'h-5 w-5' : 'h-[18px] w-[18px]')} />
+            {!collapsedView && n.label}
           </NavLink>
         ))}
       </nav>
-      <div className="mx-3 mb-3 shrink-0 rounded-xl bg-white p-3 shadow-sm ring-1 ring-blue-100">
-        <div className="flex items-center gap-3">
+      {collapsedView ? (
+        <div className="mb-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-blue-100" title={`${ROLE_LABEL[user.role]} · ${user.name}`}>
           <Avatar name={user.name} className="h-9 w-9 text-xs" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold tracking-widest text-blue-600 uppercase">{ROLE_LABEL[user.role]}</p>
-            <p className="truncate text-sm font-semibold text-slate-900">{user.role === 'doctor' ? `Dr. ${user.name}` : user.name}</p>
+        </div>
+      ) : (
+        <div className="mx-3 mb-3 shrink-0 rounded-xl bg-white p-3 shadow-sm ring-1 ring-blue-100">
+          <div className="flex items-center gap-3">
+            <Avatar name={user.name} className="h-9 w-9 text-xs" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold tracking-widest text-blue-600 uppercase">{ROLE_LABEL[user.role]}</p>
+              <p className="truncate text-sm font-semibold text-slate-900">{user.role === 'doctor' ? `Dr. ${user.name}` : user.name}</p>
+            </div>
+          </div>
+          <div className="mt-2 space-y-0.5 border-t border-blue-100 pt-2">
+            {user.email && <p className="truncate text-xs text-slate-500">{user.email}</p>}
+            {user.hospital && <p className="truncate text-xs text-slate-500">{user.hospital.name}</p>}
+            {user.lab && <p className="truncate text-xs text-slate-500">{user.lab.city} · {user.lab.code}</p>}
+            {user.patient && <p className="font-mono text-xs text-blue-700">{user.patient.health_id}</p>}
           </div>
         </div>
-        <div className="mt-2 space-y-0.5 border-t border-blue-100 pt-2">
-          {user.email && <p className="truncate text-xs text-slate-500">{user.email}</p>}
-          {user.hospital && <p className="truncate text-xs text-slate-500">{user.hospital.name}</p>}
-          {user.lab && <p className="truncate text-xs text-slate-500">{user.lab.city} · {user.lab.code}</p>}
-          {user.patient && <p className="font-mono text-xs text-blue-700">{user.patient.health_id}</p>}
-        </div>
-      </div>
-      <div className="space-y-1 border-t border-blue-100 p-3">
-        <NavLink to="/settings" className={({ isActive }) => clsx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm', isActive ? 'bg-white font-semibold text-blue-800 shadow-sm ring-1 ring-blue-100' : 'hover:bg-white/70 hover:text-blue-800')}>
-          <Settings className="h-4 w-4" /> Settings
+      )}
+      <div className={clsx('w-full space-y-1 border-t border-blue-100', collapsedView ? 'px-2 py-3' : 'p-3')}>
+        <NavLink to="/settings" title={collapsedView ? 'Settings' : undefined} className={({ isActive }) => clsx('flex items-center rounded-lg py-2 text-sm', collapsedView ? 'justify-center px-0' : 'gap-3 px-3', isActive ? 'bg-white font-semibold text-blue-800 shadow-sm ring-1 ring-blue-100' : 'hover:bg-white/70 hover:text-blue-800')}>
+          <Settings className="h-4 w-4 shrink-0" /> {!collapsedView && 'Settings'}
         </NavLink>
-        <button onClick={logout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-rose-50 hover:text-rose-600">
-          <LogOut className="h-4 w-4" /> Sign out
+        <button onClick={logout} title={collapsedView ? 'Sign out' : undefined} className={clsx('flex w-full items-center rounded-lg py-2 text-sm hover:bg-rose-50 hover:text-rose-600', collapsedView ? 'justify-center px-0' : 'gap-3 px-3')}>
+          <LogOut className="h-4 w-4 shrink-0" /> {!collapsedView && 'Sign out'}
         </button>
       </div>
     </div>
@@ -116,20 +134,19 @@ export default function Layout() {
 
   return (
     <div className="flex h-full">
-      {!collapsed && <aside className="no-print hidden w-64 shrink-0 lg:block">{sidebar}</aside>}
+      <aside className={clsx('no-print relative hidden shrink-0 transition-[width] duration-200 lg:block', collapsed ? 'w-20' : 'w-64')}>
+        {sidebar(collapsed, true)}
+      </aside>
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-slate-900/60" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-64">{sidebar}</aside>
+          <aside className="absolute inset-y-0 left-0 w-64">{sidebar(false)}</aside>
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/80 px-4 backdrop-blur sm:px-6">
           <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-          <button className="hidden rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:inline-flex" onClick={toggleCollapsed} aria-label={collapsed ? 'Open menu' : 'Close menu'} title={collapsed ? 'Open menu' : 'Close menu'}>
-            {collapsed ? <Menu className="h-5 w-5" /> : <X className="h-5 w-5" />}
           </button>
           <div className="flex-1" />
           <span className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 sm:flex">
