@@ -69,7 +69,7 @@ function FrontSide({ patient }) {
           <div className="flex min-w-0 items-end gap-3">
             {patient.photo && <img src={patient.photo} alt={`${patient.name} photo`} className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white sm:h-16 sm:w-16" />}
             <div className="min-w-0">
-              <p className="truncate text-xl font-bold sm:text-2xl">{patient.name}</p>
+              <p className="text-lg font-bold leading-tight break-words sm:text-xl lg:text-2xl">{patient.name}</p>
               <p className="font-mono text-base tracking-wider text-blue-700 sm:text-lg">{patient.health_id}</p>
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
                 <span>DOB {patient.dob}</span>
@@ -183,8 +183,8 @@ function drawFront(g, patient, qr, photo, y) {
   g.fillStyle = 'rgba(71,85,105,0.85)';
   g.fillText('DIGITAL HEALTH CARD', 56, 126);
   g.fillStyle = '#1f2937';
-  g.font = '700 46px Inter, sans-serif';
   const textX = photo ? 176 : 56;
+  const maxNameW = W - 336 - textX - 28;
   if (photo) {
     g.save();
     g.beginPath();
@@ -199,7 +199,7 @@ function drawFront(g, patient, qr, photo, y) {
     g.stroke();
   }
   g.fillStyle = '#1f2937';
-  g.fillText(patient.name, textX, 260);
+  drawName(g, patient.name, textX, 260, maxNameW);
   g.fillStyle = '#0a6ebd';
   g.font = '600 38px monospace';
   g.fillText(patient.health_id, textX, 320);
@@ -214,6 +214,36 @@ function drawFront(g, patient, qr, photo, y) {
   g.fill();
   g.drawImage(qr, W - 316, 210, 240, 240);
   g.restore();
+}
+
+function drawName(g, name, x, baselineY, maxW) {
+  let size = 46;
+  g.font = `700 ${size}px Inter, sans-serif`;
+  while (size > 36 && g.measureText(name).width > maxW) {
+    size -= 2;
+    g.font = `700 ${size}px Inter, sans-serif`;
+  }
+  if (g.measureText(name).width <= maxW) {
+    g.fillText(name, x, baselineY);
+    return;
+  }
+  size = 40;
+  g.font = `700 ${size}px Inter, sans-serif`;
+  const lines = [];
+  let cur = '';
+  for (const word of name.split(/\s+/)) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (cur && g.measureText(next).width > maxW) {
+      lines.push(cur);
+      cur = word;
+    } else {
+      cur = next;
+    }
+  }
+  if (cur) lines.push(cur);
+  const lineH = 48;
+  const startY = baselineY - (lines.length - 1) * lineH;
+  lines.forEach((line, i) => g.fillText(line, x, startY + i * lineH));
 }
 
 function drawBack(g, patient, y) {

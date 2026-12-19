@@ -209,7 +209,7 @@ function Notifications() {
   return (
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen((o) => !o)} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Notifications">
-        <Bell className="h-5 w-5" />
+        <Bell className="h-7 w-7" />
         {data.unread > 0 && <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{data.unread}</span>}
       </button>
       {open && (
