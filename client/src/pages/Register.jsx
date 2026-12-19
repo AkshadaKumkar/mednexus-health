@@ -150,6 +150,7 @@ function PatientForm() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (!v.photo) return toast.error('Upload a patient photo to create your health card');
     setBusy(true);
     try {
       const r = await api.post('/auth/register/patient', v);
@@ -172,11 +173,10 @@ function PatientForm() {
           <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-200 text-slate-400"><UserRound className="h-8 w-8" /></div>
         )}
         <div>
-          <p className="text-sm font-semibold text-slate-900">Patient photo</p>
-          <p className="text-xs text-slate-500">Printed on your health card and shown to hospital staff after a card scan.</p>
+          <p className="text-sm font-semibold text-slate-900">Patient photo <span className="text-rose-600">*</span></p>
+          <p className="text-xs text-slate-500">Required. Printed on your health card and shown to hospital staff after a card scan.</p>
           <div className="mt-2 flex gap-2">
-            <button type="button" className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}><Camera className="h-4 w-4" /> {v.photo ? 'Change' : 'Add photo'}</button>
-            {v.photo && <button type="button" className="btn-ghost btn-sm text-rose-600" onClick={() => setV({ ...v, photo: '' })}><Trash2 className="h-4 w-4" /> Remove</button>}
+            <button type="button" className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}><Camera className="h-4 w-4" /> {v.photo ? 'Change photo' : 'Upload photo'}</button>
           </div>
           <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={pickPhoto} />
         </div>

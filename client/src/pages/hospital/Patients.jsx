@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Users, UserPlus, Search, Link2, TriangleAlert, Eye, ScanLine, Phone, Trash2 } from 'lucide-react';
+import { Users, UserPlus, Search, Link2, TriangleAlert, Eye, ScanLine, Phone, Trash2, Camera } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useFetch, fmtDate } from '../../lib/utils';
+import { toSquareJpeg } from '../../lib/image';
 import { PageHeader, PageLoader, Table, Badge, Avatar, Modal, Field, Alert } from '../../components/ui';
 import HealthCard from '../../components/HealthCard';
 import { Cred } from './Doctors';
@@ -109,9 +110,22 @@ function LinkPatient({ patient, onClose, onLinked }) {
 function WalkIn({ open, onClose, onCreated }) {
   const [f, setF] = useState({ gender: 'Male', blood_group: '' });
   const [busy, setBusy] = useState(false);
+  const fileRef = useRef(null);
   const b = (k, extra = {}) => ({ className: 'input', value: f[k] ?? '', onChange: (e) => setF({ ...f, [k]: e.target.value }), ...extra });
+  const pickPhoto = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const photo = await toSquareJpeg(file);
+      setF((prev) => ({ ...prev, photo }));
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
   const submit = async (e) => {
     e.preventDefault();
+    if (!f.photo) return toast.error('Upload a patient photo to register and issue the card');
     setBusy(true);
     try {
       onCreated(await api.post('/hospital/patients', f));
@@ -125,6 +139,21 @@ function WalkIn({ open, onClose, onCreated }) {
   return (
     <Modal open={open} onClose={onClose} title="Walk-in patient registration" size="lg">
       <form onSubmit={submit} className="space-y-5">
+        <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          {f.photo ? (
+            <img src={f.photo} alt="Patient" className="h-16 w-16 rounded-full object-cover ring-4 ring-sky-100" />
+          ) : (
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-200 text-slate-400"><Camera className="h-7 w-7" /></div>
+          )}
+          <div>
+            <p className="text-sm font-semibold text-slate-900">Patient photo <span className="text-rose-600">*</span></p>
+            <p className="text-xs text-slate-500">Required. Printed on the health card issued after registration.</p>
+            <div className="mt-2">
+              <button type="button" className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}><Camera className="h-4 w-4" /> {f.photo ? 'Change photo' : 'Upload photo'}</button>
+            </div>
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={pickPhoto} />
+          </div>
+        </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Full name" className="sm:col-span-2"><input required {...b('name')} /></Field>
           <Field label="Date of birth"><input type="date" required max={new Date().toISOString().slice(0, 10)} {...b('dob')} /></Field>

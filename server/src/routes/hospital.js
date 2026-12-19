@@ -232,6 +232,10 @@ r.post('/patients', async (req, res) => {
     dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     gender: z.enum(['Male', 'Female', 'Other']),
     blood_group: z.string().optional(),
+    photo: z
+      .string({ error: 'Patient photo is required' })
+      .max(600000)
+      .regex(/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/, 'Photo must be a PNG, JPEG or WebP image'),
     address: z.string().optional(), city: z.string().optional(), state: z.string().optional(),
     emergency_name: z.string().optional(), emergency_phone: z.string().optional(), emergency_relation: z.string().optional(),
   }).parse(req.body);
@@ -241,7 +245,7 @@ r.post('/patients', async (req, res) => {
   await audit(req, 'PATIENT_REGISTERED_WALKIN', { entity: 'patient', entityId: patientId, patientId, details: { healthId } });
   await notify(userId, { type: 'success', title: 'Welcome to MedNexus', body: `Registered at your hospital. Health ID ${healthId}. Please change your temporary password.` });
   const p = await Patient.findOne({ id: patientId }).select('qr_token').lean();
-  res.status(201).json({ id: patientId, healthId, tempPassword: password, qr_token: p.qr_token, name: data.name, dob: data.dob, gender: data.gender, blood_group: data.blood_group });
+  res.status(201).json({ id: patientId, healthId, tempPassword: password, qr_token: p.qr_token, name: data.name, dob: data.dob, gender: data.gender, blood_group: data.blood_group, photo: data.photo });
 });
 
 r.get('/patients', async (req, res) => {

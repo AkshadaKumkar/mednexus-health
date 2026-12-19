@@ -17,12 +17,9 @@ const email = z.string().trim().toLowerCase().email();
 const phone = z.string().trim().regex(/^[+\d][\d\s-]{7,15}$/, 'Invalid phone number');
 const opt = (s) => s.optional().or(z.literal('').transform(() => undefined));
 const photo = z
-  .string()
+  .string({ error: 'Patient photo is required' })
   .max(600000)
-  .regex(/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/, 'Photo must be a PNG, JPEG or WebP image')
-  .optional()
-  .nullable()
-  .or(z.literal('').transform(() => null));
+  .regex(/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/, 'Photo must be a PNG, JPEG or WebP image');
 const otpCode = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit OTP');
 
 const normPhone = (p) => String(p || '').replace(/\D/g, '');
