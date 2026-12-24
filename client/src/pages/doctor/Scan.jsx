@@ -80,7 +80,7 @@ export default function DoctorScan() {
             <div className="card flex h-full min-h-72 flex-col items-center justify-center p-8 text-center text-slate-500">
               <ScanLine className="h-12 w-12 text-slate-300" />
               <p className="mt-3 font-semibold text-slate-700">No patient selected</p>
-              <p className="text-sm">Try demo Health ID of any seeded patient from the hospital desk, or scan a card.</p>
+              <p className="text-sm">Enter a Health ID or scan a patient's health card to begin.</p>
             </div>
           ) : (
             <div className="card overflow-hidden">
@@ -178,7 +178,7 @@ function AccessModals({ mode, patient, onClose, onDone }) {
         </form>
       </Modal>
       <Modal open={mode === 'emergency'} onClose={onClose} title="Emergency break-glass access">
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { const r = await api.post('/consents/emergency', { patientId: patient.id, reason }); toast.success(`Emergency access granted for 24h${r.emergencyContactAlerted ? ' — emergency contact notified' : ''}`); onDone(true); }); }}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(async () => { await api.post('/consents/emergency', { patientId: patient.id, reason }); toast.success('Emergency access granted for 24 hours — patient and hospital admin notified'); onDone(true); }); }}>
           <Alert tone="red" icon={Siren} title="Use only when the patient cannot consent and delay would cause harm">
             Access is limited to 24 hours. The patient and your hospital administrator are alerted immediately, and this access is permanently flagged in the audit ledger for review.
           </Alert>

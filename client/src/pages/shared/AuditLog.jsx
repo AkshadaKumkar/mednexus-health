@@ -33,7 +33,8 @@ export default function AuditLog({ scope }) {
   const [emergency, setEmergency] = useState(false);
   const [q, setQ] = useState('');
   const [verify, setVerify] = useState(null);
-  const url = `${scope === 'admin' ? '/admin/audit' : '/hospital/audit'}?limit=1000${emergency ? '&emergency=1' : ''}`;
+  const emergencyActive = scope !== 'admin' && emergency;
+  const url = scope === 'admin' ? '/admin/audit?limit=1000' : `/hospital/audit?limit=1000${emergencyActive ? '&emergency=1' : ''}`;
   const { data } = useFetch(url);
 
   const runVerify = async () => {
@@ -47,7 +48,7 @@ export default function AuditLog({ scope }) {
   };
 
   const rows = (data || [])
-    .filter((a) => !emergency || isEmergency(a))
+    .filter((a) => !emergencyActive || isEmergency(a))
     .filter((a) => !q || `${a.action} ${a.actor_name} ${a.patient_name ?? ''} ${a.details ?? ''}`.toLowerCase().includes(q.toLowerCase()));
 
   return (
@@ -69,10 +70,12 @@ export default function AuditLog({ scope }) {
             <Search className="absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
             <input className="input pl-9" placeholder="Search action, user, patient…" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" className="h-4 w-4 accent-rose-600" checked={emergency} onChange={(e) => setEmergency(e.target.checked)} />
-            <Siren className="h-4 w-4 text-rose-600" /> Emergency only
-          </label>
+          {scope !== 'admin' && (
+            <label className="flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" className="h-4 w-4 accent-rose-600" checked={emergency} onChange={(e) => setEmergency(e.target.checked)} />
+              <Siren className="h-4 w-4 text-rose-600" /> Emergency only
+            </label>
+          )}
           <span className="ml-auto text-xs text-slate-500">{rows.length} entries</span>
         </div>
         {!data ? <PageLoader /> : (

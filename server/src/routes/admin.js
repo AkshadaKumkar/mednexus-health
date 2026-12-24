@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Hospital, User, Patient, Laboratory, Encounter, Document, Consent, AuditLog, TestRequest, update } from '../db.js';
 import { authenticate, requireRole, HttpError } from '../auth.js';
 import { audit, verifyChain } from '../audit.js';
-import { notify, onlineCount } from '../events.js';
+import { notify } from '../events.js';
 import { llmEnabled } from '../ai.js';
 import { loadUsers } from '../store.js';
 
@@ -21,7 +21,7 @@ const startOfMonthsAgo = (n) => {
 r.get('/dashboard', async (_req, res) => {
   const now = new Date().toISOString();
   const start11 = startOfMonthsAgo(11);
-  const [hospitals, pendingHospitals, labs, pendingLabs, doctors, patients, encounters, documents, activeConsents, emergencyAccesses, auditEntries, registrations, crossHospitalRaw, consentMix, recentEmergencyRaw] = await Promise.all([
+  const [hospitals, pendingHospitals, labs, pendingLabs, doctors, patients, encounters, documents, activeConsents, emergencyAccesses, auditEntries, regHospitals, regPatients, crossHospitalRaw, hospitalStatusRaw, recentEmergencyRaw] = await Promise.all([
     Hospital.countDocuments({ status: 'approved' }),
     Hospital.countDocuments({ status: 'pending' }),
     Laboratory.countDocuments({ status: { $in: ['active', 'approved'] } }),
@@ -33,16 +33,13 @@ r.get('/dashboard', async (_req, res) => {
     Consent.countDocuments({ status: 'approved', $or: [{ expires_at: null }, { expires_at: '' }, { expires_at: { $gt: now } }] }),
     Consent.countDocuments({ emergency: true }),
     AuditLog.countDocuments(),
-    User.aggregate([
+    Hospital.aggregate([
       { $match: { created_at: { $gte: start11 } } },
-      {
-        $group: {
-          _id: { $substrBytes: ['$created_at', 0, 7] },
-          patients: { $sum: { $cond: [{ $eq: ['$role', 'patient'] }, 1, 0] } },
-          doctors: { $sum: { $cond: [{ $eq: ['$role', 'doctor'] }, 1, 0] } },
-        },
-      },
-      { $sort: { _id: 1 } },
+      { $group: { _id: { $substrBytes: ['$created_at', 0, 7] }, n: { $sum: 1 } } },
+    ]),
+    Patient.aggregate([
+      { $match: { created_at: { $gte: start11 } } },
+      { $group: { _id: { $substrBytes: ['$created_at', 0, 7] }, n: { $sum: 1 } } },
     ]),
     Encounter.aggregate([
       { $group: { _id: '$hospital_id', pids: { $addToSet: '$patient_id' }, visits: { $sum: 1 } } },
@@ -50,24 +47,25 @@ r.get('/dashboard', async (_req, res) => {
       { $sort: { visits: -1 } },
       { $limit: 8 },
     ]),
-    Consent.aggregate([
-      {
-        $group: {
-          _id: {
-            $switch: {
-              branches: [
-                { case: { $eq: ['$emergency', true] }, then: 'emergency' },
-                { case: { $and: [{ $eq: ['$status', 'approved'] }, { $ne: ['$expires_at', null] }, { $lte: ['$expires_at', now] }] }, then: 'expired' },
-              ],
-              default: '$status',
-            },
-          },
-          value: { $sum: 1 },
-        },
-      },
+    Hospital.aggregate([
+      { $match: { status: { $in: ['approved', 'suspended', 'rejected'] } } },
+      { $group: { _id: '$status', value: { $sum: 1 } } },
     ]),
     AuditLog.find({ action: 'EMERGENCY_ACCESS' }).sort({ id: -1 }).limit(5).lean(),
   ]);
+
+  const base = new Date();
+  base.setUTCDate(1);
+  const regMonths = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(base);
+    d.setUTCMonth(base.getUTCMonth() - 11 + i);
+    return monthKey(d);
+  });
+  const hRegMap = new Map(regHospitals.map((x) => [x._id, x.n]));
+  const pRegMap = new Map(regPatients.map((x) => [x._id, x.n]));
+  const statusCounts = new Map(hospitalStatusRaw.map((x) => [x._id, x.value]));
+  const hospitalStatus = ['approved', 'suspended', 'rejected'].map((k) => ({ name: k[0].toUpperCase() + k.slice(1), value: statusCounts.get(k) ?? 0 }));
+
 
   const hospitalsList = await Hospital.find({ id: { $in: crossHospitalRaw.map((c) => c._id) } }).select('id name').lean();
   const hospitalMap = new Map(hospitalsList.map((h) => [h.id, h.name]));
@@ -81,12 +79,12 @@ r.get('/dashboard', async (_req, res) => {
   res.json({
     stats: {
       hospitals, pendingHospitals, labs, pendingLabs, doctors, patients, encounters, documents,
-      activeConsents, emergencyAccesses, auditEntries, online: onlineCount(),
+      activeConsents, emergencyAccesses, auditEntries,
     },
     ai: llmEnabled() ? 'LLM-enhanced' : 'Local clinical engine',
-    registrations: registrations.map((x) => ({ month: x._id, patients: x.patients, doctors: x.doctors })),
+    registrations: regMonths.map((m) => ({ month: m, hospitals: hRegMap.get(m) ?? 0, patients: pRegMap.get(m) ?? 0 })),
     crossHospital: crossHospitalRaw.map((x) => ({ name: hospitalMap.get(x._id) ?? 'Unknown', patients: x.patients, visits: x.visits })),
-    consentMix: consentMix.map((x) => ({ name: x._id, value: x.value })),
+    hospitalStatus,
     recentEmergency: recentEmergencyRaw.map((a) => {
       const p = pMap.get(a.patient_id);
       return { ts: a.ts, actor_name: a.actor_name, details: a.details, hospital: hMap.get(a.hospital_id) ?? null, patient: p ? emergencyUsers.get(p.user_id)?.name ?? null : null };
@@ -198,10 +196,9 @@ r.patch('/users/:id', async (req, res) => {
 });
 
 r.get('/audit', async (req, res) => {
-  const q = z.object({ action: z.string().optional(), emergency: z.string().optional(), limit: z.coerce.number().int().min(1).max(2000).default(500) }).parse(req.query);
+  const q = z.object({ action: z.string().optional(), limit: z.coerce.number().int().min(1).max(2000).default(500) }).parse(req.query);
   const filter = {};
   if (q.action) filter.action = q.action;
-  if (q.emergency === '1') filter.$or = [{ emergency: true }, { action: /^EMERGENCY_/ }];
   const rows = await AuditLog.find(filter).sort({ id: -1 }).limit(q.limit).lean();
   const [hospitals, patients] = await Promise.all([
     Hospital.find({ id: { $in: [...new Set(rows.map((a) => a.hospital_id).filter(Boolean))] } }).select('id name').lean(),

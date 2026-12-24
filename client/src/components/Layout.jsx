@@ -181,6 +181,7 @@ function Notifications() {
         setData((d) => ({ items: [payload, ...d.items].slice(0, 50), unread: d.unread + 1 }));
         const fn = payload.type === 'emergency' ? toast.error : payload.type === 'success' ? toast.success : toast;
         fn(<span><b>{payload.title}</b><br /><span className="text-xs">{payload.body}</span></span>, { duration: 6000, icon: payload.type === 'emergency' ? <AlertTriangle className="h-5 w-5 text-rose-600" /> : undefined });
+        window.dispatchEvent(new CustomEvent('mnx:notify', { detail: payload }));
       }
       if (event === 'consent') window.dispatchEvent(new CustomEvent('mnx:consent', { detail: payload }));
     });

@@ -1,18 +1,25 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, BarChart, Bar } from 'recharts';
-import { LayoutDashboard, Building2, Stethoscope, Users, ClipboardList, FileLock2, KeyRound, Siren, ScrollText, Radio, Cpu, FlaskConical } from 'lucide-react';
+import { LayoutDashboard, Building2, Stethoscope, Users, ClipboardList, FileLock2, KeyRound, Siren, ScrollText, Cpu, FlaskConical } from 'lucide-react';
 import { useFetch, fmtDateTime } from '../../lib/utils';
 import { PageHeader, PageLoader, Stat, Empty, Badge, Alert } from '../../components/ui';
-import { COLORS } from '../hospital/Dashboard';
+
+const STATUS_COLOR = { Approved: '#14b8a6', Suspended: '#f59e0b', Rejected: '#f43f5e' };
 
 export default function AdminDashboard() {
-  const { data } = useFetch('/admin/dashboard');
+  const { data, reload } = useFetch('/admin/dashboard');
+  useEffect(() => {
+    const onNotify = (e) => { if (e.detail?.type === 'emergency') reload(); };
+    window.addEventListener('mnx:notify', onNotify);
+    return () => window.removeEventListener('mnx:notify', onNotify);
+  }, [reload]);
   if (!data) return <PageLoader />;
   const s = data.stats;
   return (
     <div className="space-y-6">
       <PageHeader title="Network Overview" subtitle="MedNexus national health network at a glance" icon={LayoutDashboard}
-        actions={<div className="flex gap-2"><Badge tone="green" icon={Radio}>{s.online} online now</Badge><Badge tone="violet" icon={Cpu}>{data.ai}</Badge></div>} />
+        actions={<Badge tone="violet" icon={Cpu}>{data.ai}</Badge>} />
       {s.pendingHospitals > 0 && (
         <Alert tone="amber" icon={Building2} title={`${s.pendingHospitals} hospital${s.pendingHospitals > 1 ? 's' : ''} awaiting verification`}>
           <Link to="/admin/hospitals" className="font-semibold underline">Review registrations →</Link>
@@ -41,33 +48,43 @@ export default function AdminDashboard() {
             <ResponsiveContainer width="100%" height={280}>
               <AreaChart data={data.registrations} margin={{ left: -20 }}>
                 <defs>
-                  <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0a6ebd" stopOpacity={0.35} /><stop offset="100%" stopColor="#0a6ebd" stopOpacity={0} /></linearGradient>
-                  <linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#14b8a6" stopOpacity={0.4} /><stop offset="100%" stopColor="#14b8a6" stopOpacity={0} /></linearGradient>
+                  <linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#0a6ebd" stopOpacity={0.35} /><stop offset="100%" stopColor="#0a6ebd" stopOpacity={0} /></linearGradient>
+                  <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#14b8a6" stopOpacity={0.4} /><stop offset="100%" stopColor="#14b8a6" stopOpacity={0} /></linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis dataKey="month" fontSize={11} />
                 <YAxis allowDecimals={false} fontSize={11} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Area type="monotone" dataKey="patients" stroke="#0a6ebd" fill="url(#gp)" strokeWidth={2} />
-                <Area type="monotone" dataKey="doctors" stroke="#14b8a6" fill="url(#gd)" strokeWidth={2} />
+                <Area type="monotone" dataKey="hospitals" name="Hospitals" stroke="#0a6ebd" fill="url(#gh)" strokeWidth={2} />
+                <Area type="monotone" dataKey="patients" name="Patients" stroke="#14b8a6" fill="url(#gp)" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           ) : <Empty title="No registrations" />}
         </div>
         <div className="card p-5">
-          <h3 className="mb-4 font-semibold text-slate-900">Consent outcomes</h3>
-          {data.consentMix.length ? (
-            <ResponsiveContainer width="100%" height={280}>
-              <PieChart>
-                <Pie data={data.consentMix} dataKey="value" nameKey="name" innerRadius={55} outerRadius={90} paddingAngle={3}>
-                  {data.consentMix.map((c, i) => <Cell key={i} fill={c.name === 'emergency' ? '#f43f5e' : COLORS[i % COLORS.length]} />)}
-                </Pie>
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 12, textTransform: 'capitalize' }} />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : <Empty title="No consents yet" />}
+          <h3 className="mb-1 font-semibold text-slate-900">Hospital approvals</h3>
+          <p className="mb-4 text-xs text-slate-500">Live verification status of registered hospitals</p>
+          {data.hospitalStatus.some((x) => x.value > 0) ? (
+            <>
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart>
+                  <Pie data={data.hospitalStatus} dataKey="value" nameKey="name" innerRadius={52} outerRadius={84} paddingAngle={3}>
+                    {data.hospitalStatus.map((c, i) => <Cell key={i} fill={STATUS_COLOR[c.name] ?? '#94a3b8'} />)}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+              <ul className="mt-3 grid grid-cols-3 gap-2 text-center">
+                {data.hospitalStatus.map((c) => (
+                  <li key={c.name} className="rounded-lg bg-slate-50 px-2 py-2">
+                    <p className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500"><span className="h-2 w-2 rounded-full" style={{ background: STATUS_COLOR[c.name] ?? '#94a3b8' }} />{c.name}</p>
+                    <p className="mt-0.5 text-lg font-bold text-slate-900">{c.value}</p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : <Empty title="No hospital decisions yet" />}
         </div>
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
@@ -89,9 +106,12 @@ export default function AdminDashboard() {
           ) : <Empty title="No visits yet" />}
         </div>
         <div className="card p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="font-semibold text-slate-900">Recent break-glass access</h3>
-            <Link to="/admin/audit" className="text-xs font-semibold text-sky-700 hover:underline">Full ledger →</Link>
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h3 className="font-semibold text-slate-900">Recent break-glass access</h3>
+              <p className="mt-1 text-xs text-slate-500">24-hour emergency access started by a doctor from Find Patient when the patient cannot consent. A written reason is mandatory, the patient and hospital admin are alerted, and every event is flagged in the ledger.</p>
+            </div>
+            <Link to="/admin/audit" className="shrink-0 text-xs font-semibold text-sky-700 hover:underline">Full ledger →</Link>
           </div>
           {data.recentEmergency.length ? (
             <ul className="space-y-3">
@@ -110,7 +130,7 @@ export default function AdminDashboard() {
                 );
               })}
             </ul>
-          ) : <Empty title="No emergency access" text="Break-glass events will appear here instantly." icon={Siren} />}
+          ) : <Empty title="No break-glass events yet" text="Events appear here live as soon as a doctor uses Emergency break-glass access." icon={Siren} />}
         </div>
       </div>
     </div>
