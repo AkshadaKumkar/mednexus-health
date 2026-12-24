@@ -14,7 +14,7 @@ const ACTION_TONE = (a) => {
 };
 
 const isEmergency = (a) => !!a.emergency || /^EMERGENCY_/.test(a.action);
-const isBreakGlass = (a) => a.emergency === true || a.action === 'EMERGENCY_ACCESS';
+const isBreakGlass = (a) => a.emergency === true || a.action === 'EMERGENCY_ACCESS' || a.action === 'EMERGENCY_CARD_VIEWED';
 
 function parseDetails(d) {
   if (!d) return '';
