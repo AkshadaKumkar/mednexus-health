@@ -67,11 +67,6 @@ r.get('/dashboard', async (req, res) => {
 r.get('/doctors', async (req, res) => {
   const doctors = await Doctor.find({ hospital_id: req.user.hospital_id }).lean();
   const users = await loadUsers([...new Set(doctors.map((d) => d.user_id))]);
-  const counts = await Encounter.aggregate([
-    { $match: { doctor_id: { $in: doctors.map((d) => d.id) } } },
-    { $group: { _id: '$doctor_id', n: { $sum: 1 } } },
-  ]);
-  const countMap = new Map(counts.map((c) => [c._id, c.n]));
   const rows = doctors.map((d) => {
     const u = users.get(d.user_id) || {};
     return {
@@ -80,7 +75,6 @@ r.get('/doctors', async (req, res) => {
       id: d.id, specialization: d.specialization, license_no: d.license_no,
       qualification: d.qualification, experience_years: d.experience_years,
       duty_status: d.duty_status || 'available',
-      encounters: countMap.get(d.id) ?? 0,
     };
   });
   rows.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || String(a.name).localeCompare(String(b.name)));

@@ -15,7 +15,11 @@ export default function HospitalScan() {
   const [busy, setBusy] = useState(false);
   const [modal, setModal] = useState(null);
   const [filter, setFilter] = useState('');
+  const [assignDoc, setAssignDoc] = useState('');
+  const [assigning, setAssigning] = useState(false);
   const { data: patients, reload: reloadPatients } = useFetch('/hospital/patients');
+  const { data: doctors } = useFetch('/hospital/doctors');
+  const activeDoctors = useMemo(() => (doctors || []).filter((d) => d.status === 'active'), [doctors]);
 
   const lookup = useCallback(async (value) => {
     const v = (value ?? '').trim();
@@ -41,6 +45,25 @@ export default function HospitalScan() {
   useEffect(() => {
     setQ(params.get('q') || '');
   }, [params]);
+
+  useEffect(() => {
+    setAssignDoc('');
+  }, [patient?.id]);
+
+  const assignDoctor = async () => {
+    if (!assignDoc) return;
+    setAssigning(true);
+    try {
+      const r = await api.post('/hospital/assign', { q: patient.health_id, doctor_id: Number(assignDoc) });
+      toast.success(r.already ? `Dr. ${r.doctor.name} is already assigned to this patient` : `Assigned to Dr. ${r.doctor.name}`);
+      setAssignDoc('');
+      await lookup(patient.health_id);
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setAssigning(false);
+    }
+  };
 
   const onScan = useCallback((text) => {
     setCamera(false);
@@ -153,12 +176,25 @@ export default function HospitalScan() {
                     ))}
                   </div>
                 )}
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Link to={`/hospital/patients/${patient.id}`} className="btn-primary"><FileText className="h-4 w-4" /> Open full record</Link>
                   {patient.incomplete && !patient.linked_to && (
                     <button className="btn-secondary" onClick={() => setModal('link')}><Link2 className="h-4 w-4" /> Link to existing patient</button>
                   )}
-                  <button className="btn-ghost" onClick={() => setModal('emergency')}><Siren className="h-4 w-4" /> New emergency patient</button>
+                  {activeDoctors.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select className="input w-60 py-2" value={assignDoc} onChange={(e) => setAssignDoc(e.target.value)} aria-label="Assign doctor">
+                        <option value="">Select doctor to assign…</option>
+                        {activeDoctors.map((d) => {
+                          const assigned = (patient.assigned_to || []).some((a) => a.doctor_id === d.id);
+                          return <option key={d.id} value={d.id}>Dr. {d.name}{d.specialization ? ` · ${d.specialization}` : ''}{assigned ? ' (assigned)' : ''}</option>;
+                        })}
+                      </select>
+                      <button type="button" className="btn-secondary" disabled={!assignDoc || assigning} onClick={assignDoctor}>
+                        <UserPlus className="h-4 w-4" /> {assigning ? 'Assigning…' : 'Assign doctor'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
