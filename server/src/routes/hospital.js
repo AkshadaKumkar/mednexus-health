@@ -34,13 +34,16 @@ const startOfMonthsAgo = (n) => {
 r.get('/dashboard', async (req, res) => {
   const h = req.user.hospital_id;
   const start11 = startOfMonthsAgo(11);
-  const [hospital, doctors, encounters, pendingAppointments, emergencyAccesses, served, visitsByMonth, visitsByType, topDiagnoses] = await Promise.all([
+  const [hospital, doctors, encounters, pendingAppointments, emergencyAccesses, encIds, apptIds, registeredIds, scans, visitsByMonth, visitsByType, topDiagnoses] = await Promise.all([
     Hospital.findOne({ id: h }).lean(),
     User.countDocuments({ role: 'doctor', hospital_id: h, status: 'active' }),
     Encounter.countDocuments({ hospital_id: h }),
     Appointment.countDocuments({ hospital_id: h, status: 'requested' }),
     Consent.countDocuments({ hospital_id: h, emergency: true }),
     Encounter.distinct('patient_id', { hospital_id: h }),
+    Appointment.distinct('patient_id', { hospital_id: h }),
+    Patient.distinct('id', { registered_by_hospital: h }),
+    HospitalPatient.find({ hospital_id: h }).select('patient_id hidden').lean(),
     Encounter.aggregate([
       { $match: { hospital_id: h, date: { $gte: start11 } } },
       { $group: { _id: { $substrBytes: ['$date', 0, 7] }, visits: { $sum: 1 } } },
@@ -54,9 +57,12 @@ r.get('/dashboard', async (req, res) => {
       { $limit: 6 },
     ]),
   ]);
+  const hiddenIds = new Set(scans.filter((s) => s.hidden).map((s) => s.patient_id));
+  const servedIds = new Set([...encIds, ...apptIds, ...registeredIds, ...scans.filter((s) => !s.hidden).map((s) => s.patient_id)]);
+  for (const id of hiddenIds) servedIds.delete(id);
   res.json({
     hospital,
-    stats: { doctors, patientsServed: served.length, encounters, pendingAppointments, emergencyAccesses },
+    stats: { doctors, patientsServed: servedIds.size, encounters, pendingAppointments, emergencyAccesses },
     visitsByMonth: visitsByMonth.map((v) => ({ month: v._id, visits: v.visits })),
     visitsByType: visitsByType.map((v) => ({ name: v._id, value: v.value })),
     topDiagnoses: topDiagnoses.map((v) => ({ name: v._id, value: v.value })),
@@ -344,11 +350,12 @@ r.get('/patients', async (req, res) => {
   const docIds = [...new Set(assignments.map((a) => a.doctor_id))];
   const doctors = await Doctor.find({ id: { $in: docIds } }).lean();
   const doctorUsers = await loadUsers(doctors.map((d) => d.user_id));
-  const doctorName = new Map(doctors.map((d) => [d.id, doctorUsers.get(d.user_id)?.name ?? null]));
+  const doctorInfo = new Map(doctors.map((d) => [d.id, { name: doctorUsers.get(d.user_id)?.name ?? null, specialization: d.specialization ?? null }]));
   const assignMap = new Map();
   for (const a of assignments) {
     if (!assignMap.has(a.patient_id)) assignMap.set(a.patient_id, []);
-    assignMap.get(a.patient_id).push({ doctor_id: a.doctor_id, name: doctorName.get(a.doctor_id) ?? null, created_at: a.created_at });
+    const info = doctorInfo.get(a.doctor_id) || {};
+    assignMap.get(a.patient_id).push({ doctor_id: a.doctor_id, name: info.name ?? null, specialization: info.specialization ?? null, created_at: a.created_at });
   }
   const rows = patients.map((p) => {
     const u = users.get(p.user_id) || {};

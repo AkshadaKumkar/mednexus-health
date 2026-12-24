@@ -46,6 +46,15 @@ export default function HospitalPatients() {
             { key: 'age', label: 'Age / Sex', render: (p) => `${p.age} / ${p.gender?.[0]}` },
             { key: 'blood_group', label: 'Blood' },
             { key: 'phone', label: 'Contact', render: (p) => <div><div className="flex items-center gap-1.5"><p className="font-semibold text-slate-800">{p.phone || '—'}</p>{p.phone && <a href={`tel:${p.phone}`} className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-teal-200 ring-inset hover:bg-teal-100" aria-label={`Call ${p.name}`}><Phone className="h-3 w-3" /> Call</a>}</div><p className="text-xs text-slate-500">{p.email}</p></div> },
+            {
+              key: 'assigned', label: 'Assigned doctor', render: (p) => (p.assigned_doctors?.length ? (
+                <div className="space-y-0.5">
+                  {p.assigned_doctors.map((a) => (
+                    <p key={a.doctor_id} className="text-sm font-semibold text-slate-800">Dr. {a.name || '—'}{a.specialization && <span className="font-normal text-slate-500"> · {a.specialization}</span>}</p>
+                  ))}
+                </div>
+              ) : <span className="text-xs text-slate-400">Not assigned</span>),
+            },
             { key: 'last_visit', label: 'Last visit here', render: (p) => fmtDate(p.last_visit) },
             { key: 'registered_here', label: '', render: (p) => (p.registered_here ? <Badge tone="teal">Registered here</Badge> : null) },
             { key: 'link', label: '', className: 'text-right', render: (p) => (

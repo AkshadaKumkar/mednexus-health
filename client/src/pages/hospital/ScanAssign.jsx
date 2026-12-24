@@ -244,6 +244,15 @@ export default function HospitalScan() {
                 </div>
               ),
             },
+            {
+              key: 'assigned', label: 'Assigned doctor', render: (p) => (p.assigned_doctors?.length ? (
+                <div className="space-y-0.5">
+                  {p.assigned_doctors.map((a) => (
+                    <p key={a.doctor_id} className="text-sm font-semibold text-slate-800">Dr. {a.name || '—'}{a.specialization && <span className="font-normal text-slate-500"> · {a.specialization}</span>}</p>
+                  ))}
+                </div>
+              ) : <span className="text-xs text-slate-400">Not assigned</span>),
+            },
             { key: 'phone', label: 'Phone', render: (p) => (p.phone ? <div className="flex items-center gap-1.5"><span className="font-semibold text-slate-800">{p.phone}</span><a href={`tel:${p.phone}`} className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-teal-200 ring-inset hover:bg-teal-100" aria-label={`Call ${p.name}`}><Phone className="h-3 w-3" /> Call</a></div> : '—') },
             {
               key: 'actions', label: '', className: 'text-right', render: (p) => (

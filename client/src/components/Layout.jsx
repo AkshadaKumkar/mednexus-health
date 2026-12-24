@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import clsx from 'clsx';
 import {
   LayoutDashboard, IdCard, FileHeart, ShieldCheck, CalendarDays, History, UserCog, Users, ScanLine, Building2,
-  Stethoscope, ScrollText, Bell, LogOut, Menu, X, Settings, Bot, CheckCheck, AlertTriangle, Upload, FileText, FlaskConical,
+  ScrollText, Bell, LogOut, Menu, X, Settings, Bot, CheckCheck, AlertTriangle, Upload, FileText, FlaskConical,
   Activity, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
@@ -32,10 +32,9 @@ const NAV = {
   hospital_admin: [
     { to: '/hospital', label: 'Dashboard', icon: LayoutDashboard, end: true },
     { to: '/hospital/scan', label: 'Scan & Assign', icon: ScanLine },
-    { to: '/hospital/doctors', label: 'Doctors', icon: Stethoscope },
-    { to: '/hospital/doctor-dashboard', label: 'Doctor Dashboard', icon: Activity },
-    { to: '/hospital/patients', label: 'Patients & Registration', icon: Users },
     { to: '/hospital/appointments', label: 'Appointments', icon: CalendarDays },
+    { to: '/hospital/patients', label: 'Patients', icon: Users },
+    { to: '/hospital/doctor-dashboard', label: 'Doctor Dashboard', icon: Activity },
     { to: '/hospital/settings', label: 'Settings & Privacy', icon: ShieldCheck },
     { to: '/hospital/audit', label: 'Audit Trail', icon: ScrollText },
   ],

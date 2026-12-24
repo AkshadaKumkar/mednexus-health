@@ -1,27 +1,27 @@
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Stethoscope, UserPlus, Check, Ban, RotateCcw, Copy, Phone, Trash2 } from 'lucide-react';
+import { UserPlus, Check, Ban, RotateCcw, Copy, Phone, Trash2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useFetch, fmtDate, timeAgo } from '../../lib/utils';
-import { PageHeader, PageLoader, Table, StatusBadge, Avatar, Modal, Field, Alert } from '../../components/ui';
+import { Table, StatusBadge, Avatar, Modal, Field, Alert, Spinner } from '../../components/ui';
 
 const DUTY = {
-    available: { label: 'Available', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-    on_duty: { label: 'On duty', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-    off_duty: { label: 'Off duty', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
-  };
+  available: { label: 'Available', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+  on_duty: { label: 'On duty', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  off_duty: { label: 'Off duty', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+};
 
-export default function HospitalDoctors() {
-  const { data, reload } = useFetch('/hospital/doctors');
+export function ManageDoctorsModal({ onClose, onChanged }) {
+  const { data, error, reload } = useFetch('/hospital/doctors');
   const [open, setOpen] = useState(false);
   const [created, setCreated] = useState(null);
-  if (!data) return <PageLoader />;
+  const changed = () => { reload(); onChanged?.(); };
   const setStatus = async (d, status) => {
     if (status !== 'active' && !confirm(`${status === 'suspended' ? 'Suspend' : 'Reject'} Dr. ${d.name}? All their active patient access will be revoked.`)) return;
     try {
       await api.patch(`/hospital/doctors/${d.user_id}`, { status });
       toast.success(`Dr. ${d.name} ${status}`);
-      reload();
+      changed();
     } catch (e) {
       toast.error(e.message);
     }
@@ -30,7 +30,7 @@ export default function HospitalDoctors() {
     try {
       await api.patch(`/hospital/doctors/${d.user_id}`, { duty_status });
       toast.success(`Dr. ${d.name} marked ${DUTY[duty_status].label.toLowerCase()}`);
-      reload();
+      changed();
     } catch (e) {
       toast.error(e.message);
     }
@@ -40,50 +40,59 @@ export default function HospitalDoctors() {
     try {
       await api.del(`/hospital/doctors/${d.user_id}`);
       toast.success(`Dr. ${d.name} deleted`);
-      reload();
+      changed();
     } catch (e) {
       toast.error(e.message);
     }
   };
   return (
-    <div>
-      <PageHeader title="Doctors" subtitle="Verify licenses and manage your medical staff" icon={Stethoscope}
-        actions={<button className="btn-primary" onClick={() => setOpen(true)}><UserPlus className="h-4 w-4" /> Add doctor</button>} />
-      <div className="card">
-        <Table
-          rows={data}
-          rowKey="user_id"
-          empty={{ title: 'No doctors yet' }}
-          columns={[
-            { key: 'name', label: 'Doctor', render: (d) => <div className="flex items-center gap-3"><Avatar name={d.name} className="h-9 w-9 text-xs" /><div><p className="font-semibold">Dr. {d.name}</p><p className="text-xs text-slate-500">{d.email}</p></div></div> },
-            { key: 'specialization', label: 'Specialization', render: (d) => <div><p>{d.specialization}</p><p className="text-xs text-slate-500">{d.qualification} · {d.experience_years} yrs</p></div> },
-            { key: 'license_no', label: 'License', render: (d) => <span className="font-mono text-xs">{d.license_no}</span> },
-            { key: 'phone', label: 'Phone', render: (d) => (d.phone ? <div className="flex items-center gap-1.5"><span className="font-semibold text-slate-800">{d.phone}</span><a href={`tel:${d.phone}`} className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-teal-200 ring-inset hover:bg-teal-100" aria-label={`Call Dr. ${d.name}`}><Phone className="h-3 w-3" /> Call</a></div> : '—') },
-            {
-              key: 'duty_status', label: 'Duty', render: (d) => (
-                d.status === 'active' ? (
-                  <select value={d.duty_status || 'available'} onChange={(e) => setDuty(d, e.target.value)} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${(DUTY[d.duty_status] || DUTY.available).cls}`}>
-                    {Object.entries(DUTY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-                  </select>
-                ) : <span className="text-xs text-slate-400">—</span>
-              ),
-            },
-            { key: 'last_login', label: 'Last active', render: (d) => (d.last_login ? timeAgo(d.last_login) : `Joined ${fmtDate(d.created_at)}`) },
-            { key: 'status', label: 'Status', render: (d) => <StatusBadge status={d.status} /> },
-            {
-              key: 'actions', label: '', className: 'text-right', render: (d) => (
-                <div className="flex flex-wrap justify-end gap-1">
-                  {d.status === 'pending' && <><button className="btn-ghost btn-sm text-emerald-700" onClick={() => setStatus(d, 'active')}><Check className="h-3.5 w-3.5" /> Verify</button><button className="btn-ghost btn-sm text-rose-600" onClick={() => setStatus(d, 'rejected')}><Ban className="h-3.5 w-3.5" /> Reject</button></>}
-                  {d.status === 'active' && <button className="btn-ghost btn-sm text-rose-600" onClick={() => setStatus(d, 'suspended')}><Ban className="h-3.5 w-3.5" /> Suspend</button>}
-                  {['suspended', 'rejected'].includes(d.status) && <button className="btn-ghost btn-sm" onClick={() => setStatus(d, 'active')}><RotateCcw className="h-3.5 w-3.5" /> Reactivate</button>}
-                  <button className="btn-ghost btn-sm text-rose-600 hover:bg-rose-50" onClick={() => removeDoctor(d)} aria-label={`Delete Dr. ${d.name}`}><Trash2 className="h-3.5 w-3.5" /> Delete</button>
-                </div>
-              ),
-            },
-          ]}
-        />
-      </div>
-      <AddDoctor open={open} onClose={() => setOpen(false)} onCreated={(c) => { setOpen(false); setCreated(c); reload(); }} />
+    <>
+      <Modal open onClose={onClose} title="Manage doctors" size="2xl">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-500">Verify licenses, set duty status and manage your medical staff.</p>
+            <button className="btn-primary btn-sm" onClick={() => setOpen(true)}><UserPlus className="h-4 w-4" /> Add doctor</button>
+          </div>
+          {error && !data && <Alert tone="red" title="Could not load doctors">{error.message}</Alert>}
+          {!data ? (
+            <div className="flex justify-center py-10"><Spinner className="h-6 w-6 text-blue-600" /></div>
+          ) : (
+            <Table
+              rows={data}
+              rowKey="user_id"
+              empty={{ title: 'No doctors yet', text: 'Add your first doctor to get started.' }}
+              columns={[
+                { key: 'name', label: 'Doctor', render: (d) => <div className="flex items-center gap-3"><Avatar name={d.name} className="h-9 w-9 text-xs" /><div><p className="font-semibold">Dr. {d.name}</p><p className="text-xs text-slate-500">{d.email}</p></div></div> },
+                { key: 'specialization', label: 'Specialization', render: (d) => <div><p>{d.specialization}</p><p className="text-xs text-slate-500">{d.qualification} · {d.experience_years} yrs</p></div> },
+                { key: 'license_no', label: 'License', render: (d) => <span className="font-mono text-xs">{d.license_no}</span> },
+                { key: 'phone', label: 'Phone', render: (d) => (d.phone ? <div className="flex items-center gap-1.5"><span className="font-semibold text-slate-800">{d.phone}</span><a href={`tel:${d.phone}`} className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-teal-200 ring-inset hover:bg-teal-100" aria-label={`Call Dr. ${d.name}`}><Phone className="h-3 w-3" /> Call</a></div> : '—') },
+                {
+                  key: 'duty_status', label: 'Duty', render: (d) => (
+                    d.status === 'active' ? (
+                      <select aria-label={`Duty status for Dr. ${d.name}`} value={d.duty_status || 'available'} onChange={(e) => setDuty(d, e.target.value)} className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${(DUTY[d.duty_status] || DUTY.available).cls}`}>
+                        {Object.entries(DUTY).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+                      </select>
+                    ) : <span className="text-xs text-slate-400">—</span>
+                  ),
+                },
+                { key: 'last_login', label: 'Last active', render: (d) => (d.last_login ? timeAgo(d.last_login) : `Joined ${fmtDate(d.created_at)}`) },
+                { key: 'status', label: 'Status', render: (d) => <StatusBadge status={d.status} /> },
+                {
+                  key: 'actions', label: '', className: 'text-right', render: (d) => (
+                    <div className="flex flex-wrap justify-end gap-1">
+                      {d.status === 'pending' && <><button className="btn-ghost btn-sm text-emerald-700" onClick={() => setStatus(d, 'active')}><Check className="h-3.5 w-3.5" /> Verify</button><button className="btn-ghost btn-sm text-rose-600" onClick={() => setStatus(d, 'rejected')}><Ban className="h-3.5 w-3.5" /> Reject</button></>}
+                      {d.status === 'active' && <button className="btn-ghost btn-sm text-rose-600" onClick={() => setStatus(d, 'suspended')}><Ban className="h-3.5 w-3.5" /> Suspend</button>}
+                      {['suspended', 'rejected'].includes(d.status) && <button className="btn-ghost btn-sm" onClick={() => setStatus(d, 'active')}><RotateCcw className="h-3.5 w-3.5" /> Reactivate</button>}
+                      <button className="btn-ghost btn-sm text-rose-600 hover:bg-rose-50" onClick={() => removeDoctor(d)} aria-label={`Delete Dr. ${d.name}`}><Trash2 className="h-3.5 w-3.5" /> Delete</button>
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </div>
+      </Modal>
+      <AddDoctor open={open} onClose={() => setOpen(false)} onCreated={(c) => { setOpen(false); setCreated(c); changed(); }} />
       <Modal open={!!created} onClose={() => setCreated(null)} title="Doctor account created" size="sm">
         {created && (
           <div className="space-y-4">
@@ -93,7 +102,7 @@ export default function HospitalDoctors() {
           </div>
         )}
       </Modal>
-    </div>
+    </>
   );
 }
 
