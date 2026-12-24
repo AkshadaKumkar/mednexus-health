@@ -183,7 +183,7 @@ r.patch('/users/:id', async (req, res) => {
 
 r.get('/audit', async (req, res) => {
   const q = z.object({ action: z.string().optional(), limit: z.coerce.number().int().min(1).max(2000).default(500) }).parse(req.query);
-  const filter = { emergency: { $ne: true }, action: { $ne: 'EMERGENCY_ACCESS' } };
+  const filter = { emergency: { $ne: true }, action: { $not: /^EMERGENCY_/ } };
   if (q.action) filter.action = q.action;
   const rows = await AuditLog.find(filter).sort({ id: -1 }).limit(q.limit).lean();
   const [hospitals, patients] = await Promise.all([
