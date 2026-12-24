@@ -1,29 +1,34 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { CalendarDays, Check, X, Phone } from 'lucide-react';
+import { CalendarDays, Check, X, Phone, Eye, FilePlus2, Hourglass } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useFetch, fmtDate } from '../../lib/utils';
-import { PageHeader, PageLoader, Table, StatusBadge, Tabs } from '../../components/ui';
+import { PageHeader, PageLoader, Table, StatusBadge, Tabs, Badge } from '../../components/ui';
+import { EncounterModal } from '../doctor/PatientView';
 
 export default function HospitalAppointments() {
   const { data, reload } = useFetch('/appointments');
   const { data: doctors } = useFetch('/hospital/doctors');
-  const [tab, setTab] = useState('requested');
+  const { data: pending, reload: reloadPending } = useFetch('/hospital/pending-patients');
+  const [tab, setTab] = useState('pending');
   const [assign, setAssign] = useState({});
   const [busyId, setBusyId] = useState(null);
-  if (!data || !doctors) return <PageLoader />;
+  const [visit, setVisit] = useState(null);
+  if (!data || !doctors || !pending) return <PageLoader />;
   const active = doctors.filter((d) => d.status === 'active');
   const rows = tab === 'all'
     ? data
     : tab === 'rejected'
       ? data.filter((a) => ['rejected', 'cancelled'].includes(a.status))
       : data.filter((a) => a.status === tab);
+  const reloadAll = () => { reload(); reloadPending(); };
   const update = async (a, body, msg) => {
     setBusyId(a.id);
     try {
       await api.patch(`/appointments/${a.id}`, body);
       toast.success(msg);
-      reload();
+      reloadAll();
     } catch (e) {
       toast.error(e.message);
     } finally {
@@ -43,10 +48,11 @@ export default function HospitalAppointments() {
   const count = (s) => data.filter((a) => a.status === s).length;
   return (
     <div>
-      <PageHeader title="Appointment Desk" subtitle="Review requests, assign a doctor and confirm bookings — confirming replaces the patient's current assigned doctor" icon={CalendarDays} />
+      <PageHeader title="Appointment Desk" subtitle="Pending patients, requests and bookings — pending clears when the assigned doctor's visit is saved" icon={CalendarDays} />
       <div className="card">
         <div className="px-4 pt-2">
           <Tabs value={tab} onChange={setTab} tabs={[
+            { id: 'pending', label: 'Pending', count: pending.length },
             { id: 'requested', label: 'Requests', count: count('requested') },
             { id: 'confirmed', label: 'Confirmed', count: count('confirmed') },
             { id: 'completed', label: 'Completed', count: count('completed') },
@@ -54,48 +60,114 @@ export default function HospitalAppointments() {
             { id: 'all', label: 'All', count: data.length },
           ]} />
         </div>
-        <Table
-          rows={rows}
-          empty={{ title: 'Nothing here', icon: CalendarDays }}
-          columns={[
-            { key: 'date', label: 'When', render: (a) => <div><p className="font-semibold">{fmtDate(a.date)}</p><p className="text-xs text-slate-500">{a.time}</p></div> },
-            {
-              key: 'patient_name', label: 'Patient', render: (a) => (
-                <div>
-                  <p className="font-semibold">{a.patient_name}</p>
-                  <p className="text-xs text-slate-500">{a.health_id}</p>
-                  {a.patient_phone && (
-                    <div className="mt-1 flex items-center gap-1.5">
-                      <span className="text-xs font-semibold text-slate-700">{a.patient_phone}</span>
-                      <a href={`tel:${a.patient_phone}`} className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-teal-200 ring-inset hover:bg-teal-100" aria-label={`Call ${a.patient_name}`}>
-                        <Phone className="h-3 w-3" /> Call
-                      </a>
+        {tab === 'pending' ? (
+          <Table
+            rows={pending}
+            rowKey={(p) => `${p.patient_id}-${p.doctor.id}`}
+            empty={{ title: 'No pending patients', icon: Hourglass, text: 'Patients assigned to a doctor or waiting on a confirmed appointment appear here until a visit is recorded.' }}
+            columns={[
+              {
+                key: 'patient_name', label: 'Patient', render: (p) => (
+                  <div>
+                    <Link to={`/hospital/patients/${p.patient_id}`} className="font-semibold hover:text-blue-700 hover:underline">{p.name}</Link>
+                    <p className="font-mono text-xs text-slate-500">{p.health_id}</p>
+                    {p.phone && (
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-slate-700">{p.phone}</span>
+                        <a href={`tel:${p.phone}`} className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-teal-200 ring-inset hover:bg-teal-100" aria-label={`Call ${p.name}`}>
+                          <Phone className="h-3 w-3" /> Call
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                key: 'doctor', label: 'Assigned doctor', render: (p) => (
+                  <div>
+                    <p className="font-semibold text-slate-800">Dr. {p.doctor.name}</p>
+                    <p className="text-xs text-slate-500">{p.doctor.specialization}</p>
+                  </div>
+                ),
+              },
+              {
+                key: 'appointment', label: 'Appointment', render: (p) => (
+                  p.appointment ? (
+                    <div>
+                      <p className="font-semibold text-slate-800">{fmtDate(p.appointment.date)} · {p.appointment.time}</p>
+                      <p className="text-xs text-slate-500">{p.appointment.reason || p.appointment.department || 'Consultation'} · {String(p.appointment.status).replace(/_/g, ' ')}</p>
                     </div>
-                  )}
-                </div>
-              ),
-            },
-            { key: 'reason', label: 'Reason', render: (a) => <div><p>{a.reason}</p><p className="text-xs text-slate-500">{a.department || 'General'}</p></div> },
-            {
-              key: 'doctor', label: 'Doctor', render: (a) => a.status === 'requested' ? (
-                <select className="input py-1.5 text-xs" value={assign[a.id] ?? a.doctor_id ?? ''} onChange={(e) => setAssign({ ...assign, [a.id]: e.target.value })}>
-                  <option value="">Select doctor…</option>
-                  {active.map((d) => <option key={d.id} value={d.id}>Dr. {d.name} ({d.specialization})</option>)}
-                </select>
-              ) : a.doctor_name ? `Dr. ${a.doctor_name}` : '—',
-            },
-            { key: 'status', label: 'Status', render: (a) => <StatusBadge status={a.status} /> },
-            {
-              key: 'actions', label: '', className: 'text-right', render: (a) => a.status === 'requested' && (
-                <div className="flex justify-end gap-1">
-                  <button className="btn-primary btn-sm" disabled={busyId === a.id} onClick={() => confirmAppointment(a)}><Check className="h-3.5 w-3.5" /> Confirm</button>
-                  <button className="btn-secondary btn-sm text-rose-600 hover:bg-rose-50" disabled={busyId === a.id} onClick={() => reject(a)}><X className="h-3.5 w-3.5" /> Reject</button>
-                </div>
-              ),
-            },
-          ]}
-        />
+                  ) : (
+                    <div>
+                      <p className="text-xs text-slate-500">No appointment yet</p>
+                      <p className="text-xs text-slate-400">{p.assigned_at ? `Assigned on ${fmtDate(p.assigned_at)}` : 'Assigned at front desk'}</p>
+                    </div>
+                  )
+                ),
+              },
+              { key: 'status', label: 'Status', render: () => <Badge tone="amber" icon={Hourglass}>Pending</Badge> },
+              {
+                key: 'actions', label: '', className: 'text-right', render: (p) => (
+                  <div className="flex justify-end gap-1">
+                    <button className="btn-primary btn-sm" onClick={() => setVisit(p)}><FilePlus2 className="h-3.5 w-3.5" /> New visit</button>
+                    <Link to={`/hospital/patients/${p.patient_id}`} className="btn-secondary btn-sm"><Eye className="h-3.5 w-3.5" /> View record</Link>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        ) : (
+          <Table
+            rows={rows}
+            empty={{ title: 'Nothing here', icon: CalendarDays }}
+            columns={[
+              { key: 'date', label: 'When', render: (a) => <div><p className="font-semibold">{fmtDate(a.date)}</p><p className="text-xs text-slate-500">{a.time}</p></div> },
+              {
+                key: 'patient_name', label: 'Patient', render: (a) => (
+                  <div>
+                    <p className="font-semibold">{a.patient_name}</p>
+                    <p className="text-xs text-slate-500">{a.health_id}</p>
+                    {a.patient_phone && (
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-slate-700">{a.patient_phone}</span>
+                        <a href={`tel:${a.patient_phone}`} className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700 ring-1 ring-teal-200 ring-inset hover:bg-teal-100" aria-label={`Call ${a.patient_name}`}>
+                          <Phone className="h-3 w-3" /> Call
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                ),
+              },
+              { key: 'reason', label: 'Reason', render: (a) => <div><p>{a.reason}</p><p className="text-xs text-slate-500">{a.department || 'General'}</p></div> },
+              {
+                key: 'doctor', label: 'Doctor', render: (a) => a.status === 'requested' ? (
+                  <select className="input py-1.5 text-xs" value={assign[a.id] ?? a.doctor_id ?? ''} onChange={(e) => setAssign({ ...assign, [a.id]: e.target.value })}>
+                    <option value="">Select doctor…</option>
+                    {active.map((d) => <option key={d.id} value={d.id}>Dr. {d.name} ({d.specialization})</option>)}
+                  </select>
+                ) : a.doctor_name ? `Dr. ${a.doctor_name}` : '—',
+              },
+              { key: 'status', label: 'Status', render: (a) => <StatusBadge status={a.status} /> },
+              {
+                key: 'actions', label: '', className: 'text-right', render: (a) => a.status === 'requested' && (
+                  <div className="flex justify-end gap-1">
+                    <button className="btn-primary btn-sm" disabled={busyId === a.id} onClick={() => confirmAppointment(a)}><Check className="h-3.5 w-3.5" /> Confirm</button>
+                    <button className="btn-secondary btn-sm text-rose-600 hover:bg-rose-50" disabled={busyId === a.id} onClick={() => reject(a)}><X className="h-3.5 w-3.5" /> Reject</button>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        )}
       </div>
+      {visit && (
+        <EncounterModal
+          patientId={visit.patient_id}
+          doctorId={visit.doctor.id}
+          onClose={() => setVisit(null)}
+          onSaved={() => { setVisit(null); reloadAll(); }}
+        />
+      )}
     </div>
   );
 }

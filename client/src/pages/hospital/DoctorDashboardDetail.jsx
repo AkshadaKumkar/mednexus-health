@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Activity, ArrowLeft, Users, Hourglass, BadgeCheck, Stethoscope, Mail, Phone, Eye, ScanLine } from 'lucide-react';
+import { Activity, ArrowLeft, Users, Hourglass, BadgeCheck, Stethoscope, Mail, Phone, Eye, ScanLine, FilePlus2 } from 'lucide-react';
 import { useFetch, fmtDate, timeAgo } from '../../lib/utils';
 import { PageHeader, PageLoader, Stat, Table, Badge, Avatar, Alert, StatusBadge } from '../../components/ui';
+import { EncounterModal } from '../doctor/PatientView';
 
 const DUTY_LABEL = { available: 'Available', on_duty: 'On duty', off_duty: 'Off duty' };
 
@@ -25,7 +27,8 @@ function PatientCell({ p }) {
 
 export default function HospitalDoctorDashboardDetail() {
   const { doctorId } = useParams();
-  const { data, error, loading } = useFetch(`/hospital/doctors/${doctorId}/dashboard`);
+  const { data, error, loading, reload } = useFetch(`/hospital/doctors/${doctorId}/dashboard`);
+  const [visit, setVisit] = useState(null);
 
   if (loading && !data) return <PageLoader />;
 
@@ -109,7 +112,10 @@ export default function HospitalDoctorDashboardDetail() {
             },
             {
               key: 'actions', label: '', className: 'text-right', render: (p) => (
-                <Link to={`/hospital/patients/${p.patient_id}`} className="btn-secondary btn-sm"><Eye className="h-3.5 w-3.5" /> View record</Link>
+                <div className="flex justify-end gap-1">
+                  <button className="btn-primary btn-sm" onClick={() => setVisit(p.patient_id)}><FilePlus2 className="h-3.5 w-3.5" /> New visit</button>
+                  <Link to={`/hospital/patients/${p.patient_id}`} className="btn-secondary btn-sm"><Eye className="h-3.5 w-3.5" /> View record</Link>
+                </div>
               ),
             },
           ]}
@@ -142,6 +148,15 @@ export default function HospitalDoctorDashboardDetail() {
           ]}
         />
       </div>
+
+      {visit && (
+        <EncounterModal
+          patientId={visit}
+          doctorId={doctor.id}
+          onClose={() => setVisit(null)}
+          onSaved={() => { setVisit(null); reload(); }}
+        />
+      )}
     </div>
   );
 }

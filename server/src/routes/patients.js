@@ -295,6 +295,7 @@ const encounterSchema = z.object({
   prescriptions: z.array(ITEM_SCHEMAS.medications).max(20).default([]),
   labs: z.array(ITEM_SCHEMAS.labs).max(30).default([]),
   conditions: z.array(ITEM_SCHEMAS.conditions).max(10).default([]),
+  doctor_id: z.coerce.number().int().optional(),
   override: z.boolean().default(false),
   override_reason: str(300),
 });
@@ -310,16 +311,38 @@ r.post('/:id/encounters', requireRole('doctor', 'hospital_admin'), async (req, r
   if (data.override && !data.override_reason) throw new HttpError(400, 'Provide a clinical reason to override safety alerts');
 
   const doc = req.user.doctor;
-  const doctorId = doc?.id ?? null;
   const hospitalId = doc?.hospital_id ?? req.user.hospital_id ?? null;
+  let doctorId = doc?.id ?? null;
+  if (!doctorId && req.user.role === 'hospital_admin') {
+    // Attribute a hospital-recorded visit to the treating doctor so pending assignments and appointments complete.
+    let targetId = data.doctor_id ?? null;
+    if (!targetId) {
+      const asg = await Assignment.findOne({ patient_id: pid, hospital_id: hospitalId, status: 'active' }).sort({ id: -1 }).lean();
+      targetId = asg?.doctor_id ?? null;
+    }
+    if (!targetId) {
+      const apt = await Appointment.findOne({
+        patient_id: pid, hospital_id: hospitalId, doctor_id: { $ne: null }, status: { $in: ['confirmed', 'requested'] },
+      }).sort({ date: 1, time: 1, id: 1 }).lean();
+      targetId = apt?.doctor_id ?? null;
+    }
+    if (targetId) {
+      const targetDoc = await Doctor.findOne({ id: targetId, hospital_id: hospitalId }).lean();
+      if (!targetDoc) throw new HttpError(400, 'Selected doctor does not belong to this hospital');
+      if (data.doctor_id && !(await User.findOne({ id: targetDoc.user_id, role: 'doctor', status: 'active' }).select('id').lean()))
+        throw new HttpError(400, 'Selected doctor is not active');
+      doctorId = targetDoc.id;
+    }
+  }
   const [prev] = await Encounter.find({ patient_id: pid }).sort({ id: -1 }).limit(1).lean();
-  const { prescriptions, labs, conditions, override, override_reason, ...enc } = data;
+  const { prescriptions, labs, conditions, override, override_reason, doctor_id: _requestedDoctor, ...enc } = data;
   const hash = sha256(JSON.stringify({ prev: prev?.hash || null, pid, doctor: doctorId ?? req.user.id, ...data }));
   const detail = { ...enc, vitals: enc.vitals || null, patient_id: pid, doctor_id: doctorId, hospital_id: hospitalId, hash };
   const eid = await insert(Encounter, detail);
 
   // A recorded visit closes the doctor's open appointment and active assignment for this patient.
   let completedAppointment = null;
+  let pendingCompleted = false;
   if (doctorId) {
     const nowIso = new Date().toISOString();
     const open = await Appointment.find({
@@ -334,6 +357,7 @@ r.post('/:id/encounters', requireRole('doctor', 'hospital_admin'), async (req, r
         details: { status: 'completed', auto: true, via: 'encounter', encounter_id: eid, date: apt.date, time: apt.time },
       });
       completedAppointment = { id: apt.id, date: apt.date, time: apt.time };
+      pendingCompleted = true;
     }
     const closed = await Assignment.updateMany(
       { patient_id: pid, doctor_id: doctorId, hospital_id: hospitalId, status: 'active' },
@@ -344,6 +368,7 @@ r.post('/:id/encounters', requireRole('doctor', 'hospital_admin'), async (req, r
         entity: 'assignment', entityId: pid, patientId: pid, hospitalId,
         details: { doctor_id: doctorId, encounter_id: eid, auto: true },
       });
+      pendingCompleted = true;
     }
   }
 
@@ -357,7 +382,7 @@ r.post('/:id/encounters', requireRole('doctor', 'hospital_admin'), async (req, r
     details: { type: enc.type, diagnosis: enc.diagnosis, prescriptions: prescriptions.length, labs: labs.length, recordHash: hash, override: override ? override_reason : undefined, alerts: alerts.length ? alerts : undefined },
   });
   await notifyPatient(pid, 'Visit recorded', `${clinicianLabel(req.user)} recorded your ${enc.type} visit${enc.diagnosis ? ` — ${enc.diagnosis}` : ''}.`, '/patient/records');
-  res.status(201).json({ id: eid, hash, alerts, appointment_completed: completedAppointment });
+  res.status(201).json({ id: eid, hash, alerts, appointment_completed: completedAppointment, pending_completed: pendingCompleted });
 });
 
 async function notifyPatient(pid, title, body, link = '/patient/records') {

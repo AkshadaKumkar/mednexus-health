@@ -67,7 +67,7 @@ function ReleaseButton({ patientId }) {
 const emptyRx = () => ({ name: '', dosage: '', frequency: '', duration: '', instructions: '' });
 const emptyLab = () => ({ test_name: '', value: '', unit: '', ref_low: '', ref_high: '' });
 
-export function EncounterModal({ patientId, onClose, onSaved }) {
+export function EncounterModal({ patientId, doctorId, onClose, onSaved }) {
   const [f, setF] = useState({ type: 'OPD', date: today(), chief_complaint: '', symptoms: '', diagnosis: '', notes: '', follow_up_date: '' });
   const [vitals, setVitals] = useState({ bp_sys: '', bp_dia: '', pulse: '', temp: '', spo2: '', glucose: '', weight: '', resp_rate: '' });
   const [rx, setRx] = useState([]);
@@ -109,8 +109,15 @@ export function EncounterModal({ patientId, onClose, onSaved }) {
         conditions: addDx.on && f.diagnosis ? [clean({ name: f.diagnosis, icd_code: addDx.icd_code, chronic: addDx.chronic, status: 'active' })] : [],
       };
       if (override) Object.assign(body, { override: true, override_reason: overrideReason });
+      if (doctorId) body.doctor_id = doctorId;
       const r = await api.post(`/patients/${patientId}/encounters`, body);
-      toast.success(r.appointment_completed ? 'Visit recorded · appointment marked completed' : `Visit recorded · hash ${r.hash.slice(0, 10)}…`);
+      toast.success(
+        r.appointment_completed
+          ? 'Visit recorded · appointment marked completed'
+          : r.pending_completed
+            ? 'Visit recorded · patient marked completed'
+            : `Visit recorded · hash ${r.hash.slice(0, 10)}…`
+      );
       onSaved();
     } catch (e) {
       if (e.status === 409 && e.data?.alerts) setBlocking(e.data.alerts);
