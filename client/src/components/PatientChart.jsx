@@ -117,7 +117,7 @@ export default function PatientChart({ patientId, role, headerActions }) {
             </div>
           )}
           {tab === 'labs' && <Labs labs={rec.labs} action={isClinician && addBtn('labs', 'Add result')} patientId={patientId} role={role} reload={reload} />}
-          {tab === 'tests' && <Tests rec={rec} patientId={patientId} isDoctor={isDoctor} reload={reload} />}
+          {tab === 'tests' && <Tests rec={rec} patientId={patientId} role={role} reload={reload} />}
           {tab === 'history' && (
             <div className="space-y-8">
               <Section title="Immunizations" action={canEdit && addBtn('immunizations', 'Add vaccine')}>
@@ -362,7 +362,8 @@ function Labs({ labs, action, patientId, role, reload }) {
 
 const LAB_SERVICES = ['Blood Test', 'Urine Test', 'Sonography', 'X-Ray'];
 
-function Tests({ rec, patientId, isDoctor, reload }) {
+function Tests({ rec, patientId, role, reload }) {
+  const canOrder = role === 'doctor' || role === 'hospital';
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ test_type: LAB_SERVICES[0], prescription_text: '' });
   const [busy, setBusy] = useState(false);
@@ -372,7 +373,7 @@ function Tests({ rec, patientId, isDoctor, reload }) {
     e.preventDefault();
     setBusy(true);
     try {
-      await api.post('/doctor/test-requests', { patient_id: patientId, ...f });
+      await api.post(role === 'hospital' ? '/hospital/test-requests' : '/doctor/test-requests', { patient_id: patientId, ...f });
       toast.success('Test ordered — nearby labs have been notified');
       setOpen(false);
       setF({ test_type: LAB_SERVICES[0], prescription_text: '' });
@@ -387,7 +388,7 @@ function Tests({ rec, patientId, isDoctor, reload }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-500">Tests ordered by doctors. Any network lab offering the service can view the request after scanning the patient's card.</p>
-        {isDoctor && <button className="btn-primary btn-sm" onClick={() => setOpen(true)}><Send className="h-3.5 w-3.5" /> Order test</button>}
+        {canOrder && <button className="btn-primary btn-sm" onClick={() => setOpen(true)}><Send className="h-3.5 w-3.5" /> Order test</button>}
       </div>
       {rows.length === 0 ? <Empty title="No test requests" text="Tests ordered for this patient will appear here." icon={ClipboardList} /> : rows.map((t) => {
         const report = docs.find((d) => d.id === t.report_document_id);
@@ -402,7 +403,7 @@ function Tests({ rec, patientId, isDoctor, reload }) {
             </div>
             <p className="mt-2 text-sm text-slate-700">{t.prescription_text}</p>
             <p className="mt-2 text-xs text-slate-500">
-              Ordered by {t.doctor_name ? `Dr. ${t.doctor_name}` : 'a doctor'}{t.doctor_specialization ? ` · ${t.doctor_specialization}` : ''}
+              Ordered by {t.doctor_name ? `Dr. ${t.doctor_name}` : t.doctor_id ? 'a doctor' : 'hospital front desk'}{t.doctor_specialization ? ` · ${t.doctor_specialization}` : ''}
               {t.lab_name ? ` · ${t.lab_name}` : ''}
             </p>
             {report && (

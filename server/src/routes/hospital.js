@@ -6,8 +6,8 @@ import multer from 'multer';
 import path from 'node:path';
 import {
   Hospital, User, Doctor, Patient, Encounter, Appointment, Consent, AuditLog, Assignment, Document, TestRequest, HospitalPatient,
-  Condition, Allergy, Medication, Immunization, Procedure, Lab, Review, Notification, Blob,
-  HOSPITAL_SERVICES, insert, update,
+  Condition, Allergy, Medication, Immunization, Procedure, Lab, Review, Notification, Blob, Laboratory,
+  HOSPITAL_SERVICES, LAB_SERVICES, insert, update,
 } from '../db.js';
 import { authenticate, requireRole, HttpError, getPatientOr404, hospitalHasPatient, activeConsent } from '../auth.js';
 import { audit } from '../audit.js';
@@ -250,6 +250,41 @@ r.get('/pending-patients', async (req, res) => {
   rows.sort((a, b) => String(b.pending_since || b.assigned_at || '').localeCompare(String(a.pending_since || a.assigned_at || '')));
   await audit(req, 'PENDING_PATIENTS_VIEWED', { entity: 'hospital', entityId: h, details: { count: rows.length }, hospitalId: h });
   res.json(rows);
+});
+
+r.post('/test-requests', async (req, res) => {
+  const h = req.user.hospital_id;
+  const data = z.object({
+    patient_id: z.coerce.number().int().positive(),
+    test_type: z.enum(LAB_SERVICES),
+    prescription_text: z.string().trim().min(3).max(1000),
+  }).parse(req.body);
+  if (!(await hospitalHasPatient(h, data.patient_id))) throw new HttpError(403, 'This patient is not registered or scanned at your hospital');
+  const patient = await getPatientOr404(data.patient_id);
+  const asg = await Assignment.findOne({ patient_id: data.patient_id, hospital_id: h, status: 'active' }).sort({ id: -1 }).lean();
+  let doctorId = asg?.doctor_id ?? null;
+  if (!doctorId) {
+    const apt = await Appointment.findOne({ patient_id: data.patient_id, hospital_id: h, doctor_id: { $ne: null }, status: { $in: ['confirmed', 'requested'] } }).sort({ date: 1, time: 1, id: 1 }).lean();
+    doctorId = apt?.doctor_id ?? null;
+  }
+  const id = await insert(TestRequest, {
+    patient_id: data.patient_id, doctor_id: doctorId, hospital_id: h,
+    test_type: data.test_type, prescription_text: data.prescription_text, status: 'pending',
+  });
+  const [hospital, doc] = await Promise.all([
+    Hospital.findOne({ id: h }).select('name').lean(),
+    doctorId ? Doctor.findOne({ id: doctorId }).select('user_id').lean() : null,
+  ]);
+  const docUser = doc ? await User.findOne({ id: doc.user_id }).select('name').lean() : null;
+  const orderedBy = docUser?.name ? `Dr. ${docUser.name}` : `${hospital?.name || 'Hospital'} front desk`;
+  await audit(req, 'TEST_REQUESTED', { entity: 'test_request', entityId: id, patientId: data.patient_id, hospitalId: h, details: { test_type: data.test_type } });
+  const labs = await Laboratory.find({ status: { $in: ['active', 'approved'] }, services: data.test_type }).lean();
+  for (const lab of labs) {
+    const u = await User.findOne({ role: 'lab', lab_id: lab.id, status: 'active' }).select('id').lean();
+    if (u) await notify(u.id, { type: 'info', title: 'New test request', body: `${orderedBy} requested a ${data.test_type}. Scan the patient card to view the prescription.`, link: '/lab/scan' });
+  }
+  await notify(patient.user_id, { type: 'info', title: 'Lab test ordered', body: `${orderedBy} ordered a ${data.test_type}. Visit any network lab with your health card.`, link: '/patient/records' });
+  res.status(201).json({ id });
 });
 
 // Every completed patient across the hospital's doctors, for the Appointment Desk completed tab.
