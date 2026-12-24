@@ -223,29 +223,41 @@ r.delete('/doctors/:userId', async (req, res) => {
   res.json({ ok: true });
 });
 
-// Front-desk walk-in registration for patients without a smartphone; they receive a Health ID and temporary password.
+// Front-desk walk-in registration for patients without a smartphone; same profile fields as patient self-registration.
 r.post('/patients', async (req, res) => {
+  const opt = (s) => s.optional().or(z.literal('').transform(() => undefined));
   const data = z.object({
     name: z.string().trim().min(2).max(100),
     email: z.string().trim().toLowerCase().email(),
-    phone: z.string().trim().regex(/^[+\d][\d\s-]{7,15}$/),
-    dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    phone: z.string().trim().regex(/^[+\d][\d\s-]{7,15}$/, 'Invalid phone number'),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .max(128)
+      .regex(/[A-Za-z]/, 'Password needs a letter')
+      .regex(/\d/, 'Password needs a number')
+      .optional(),
+    dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date of birth required'),
     gender: z.enum(['Male', 'Female', 'Other']),
-    blood_group: z.string().optional(),
+    blood_group: opt(z.enum(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'])),
     photo: z
       .string({ error: 'Patient photo is required' })
       .max(600000)
       .regex(/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/, 'Photo must be a PNG, JPEG or WebP image'),
-    address: z.string().optional(), city: z.string().optional(), state: z.string().optional(),
-    emergency_name: z.string().optional(), emergency_phone: z.string().optional(), emergency_relation: z.string().optional(),
+    address: opt(z.string().max(300)), city: opt(z.string().max(80)), state: opt(z.string().max(80)),
+    height_cm: z.coerce.number().min(30).max(260).optional().or(z.literal('').transform(() => undefined)),
+    weight_kg: z.coerce.number().min(1).max(400).optional().or(z.literal('').transform(() => undefined)),
+    emergency_name: opt(z.string().max(100)),
+    emergency_phone: opt(z.string().trim().regex(/^[+\d][\d\s-]{7,15}$/, 'Invalid phone number')),
+    emergency_relation: opt(z.string().max(50)),
   }).parse(req.body);
-  const password = tempPassword();
+  const password = data.password || tempPassword();
   const clean = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v === '' ? undefined : v]));
   const { patientId, healthId, userId } = await createPatient({ ...clean, password }, req.user.hospital_id);
   await audit(req, 'PATIENT_REGISTERED_WALKIN', { entity: 'patient', entityId: patientId, patientId, details: { healthId } });
-  await notify(userId, { type: 'success', title: 'Welcome to MedNexus', body: `Registered at your hospital. Health ID ${healthId}. Please change your temporary password.` });
+  await notify(userId, { type: 'success', title: 'Welcome to MedNexus', body: `Registered at your hospital. Health ID ${healthId}. Sign in with the password set at registration.` });
   const p = await Patient.findOne({ id: patientId }).select('qr_token').lean();
-  res.status(201).json({ id: patientId, healthId, tempPassword: password, qr_token: p.qr_token, name: data.name, dob: data.dob, gender: data.gender, blood_group: data.blood_group, photo: data.photo });
+  res.status(201).json({ id: patientId, healthId, password, qr_token: p.qr_token, name: data.name, dob: data.dob, gender: data.gender, blood_group: data.blood_group, photo: data.photo });
 });
 
 r.get('/patients', async (req, res) => {
@@ -373,7 +385,7 @@ r.post('/patients/emergency', async (req, res) => {
     incomplete: true, emergency: true, registered_by_hospital: req.user.hospital_id,
   });
   await audit(req, 'EMERGENCY_PATIENT_REGISTERED', {
-    entity: 'patient', entityId: patientId, patientId,
+    entity: 'patient', entityId: patientId, patientId, emergency: true,
     details: { healthId, name: data.name, incomplete: true },
   });
   res.status(201).json({ id: patientId, health_id: healthId, name: data.name, phone: data.phone, incomplete: true });
@@ -390,7 +402,7 @@ r.post('/patients/:id/link', async (req, res) => {
   await Assignment.updateMany({ patient_id: em.id, status: 'active' }, { $set: { patient_id: targetId, updated_at: new Date().toISOString() } });
   await update(Patient, em.id, { incomplete: false, linked_to: targetId });
   await audit(req, 'PATIENT_LINKED', {
-    entity: 'patient', entityId: em.id, patientId: targetId,
+    entity: 'patient', entityId: em.id, patientId: targetId, emergency: true,
     details: { emergencyPatientId: em.id, linkedTo: targetId, targetHealthId: target.health_id },
   });
   res.json({ ok: true, linked_to: { id: target.id, name: target.name, health_id: target.health_id } });
@@ -517,7 +529,10 @@ r.get('/documents/:docId', async (req, res) => {
 });
 
 r.get('/audit', async (req, res) => {
-  const rows = await AuditLog.find({ hospital_id: req.user.hospital_id }).sort({ id: -1 }).limit(500).lean();
+  const q = z.object({ emergency: z.string().optional(), limit: z.coerce.number().int().min(1).max(2000).default(500) }).parse(req.query);
+  const filter = { hospital_id: req.user.hospital_id };
+  if (q.emergency === '1') filter.$or = [{ emergency: true }, { action: /^EMERGENCY_/ }];
+  const rows = await AuditLog.find(filter).sort({ id: -1 }).limit(q.limit).lean();
   const patients = await Patient.find({ id: { $in: [...new Set(rows.map((a) => a.patient_id).filter(Boolean))] } }).lean();
   const users = await loadUsers([...new Set(patients.map((p) => p.user_id))]);
   const pMap = new Map(patients.map((p) => [p.id, p]));

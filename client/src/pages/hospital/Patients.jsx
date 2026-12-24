@@ -67,7 +67,7 @@ export default function HospitalPatients() {
             <HealthCard patient={{ ...created, health_id: created.healthId }} />
             <div className="grid gap-3 sm:grid-cols-2">
               <Cred label="Health ID" value={created.healthId} />
-              <Cred label="Temporary password" value={created.tempPassword} />
+              <Cred label="Password" value={created.password} />
             </div>
           </div>
         )}
@@ -154,17 +154,27 @@ function WalkIn({ open, onClose, onCreated }) {
             <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={pickPhoto} />
           </div>
         </div>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Full name" className="sm:col-span-2"><input required {...b('name')} /></Field>
+          <Field label="Mobile"><input required {...b('phone')} placeholder="+91 98xxxxxxxx" /></Field>
+          <Field label="Email" hint="Used as sign-in ID"><input type="email" required {...b('email')} /></Field>
+          <Field label="Password" hint="Min 8 characters with a letter and a number" className="sm:col-span-2"><input type="password" required minLength={8} {...b('password')} /></Field>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Date of birth"><input type="date" required max={new Date().toISOString().slice(0, 10)} {...b('dob')} /></Field>
           <Field label="Gender"><select {...b('gender')}><option>Male</option><option>Female</option><option>Other</option></select></Field>
           <Field label="Blood group"><select {...b('blood_group')}>{['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((x) => <option key={x} value={x}>{x || 'Unknown'}</option>)}</select></Field>
-          <Field label="Mobile"><input required {...b('phone')} /></Field>
-          <Field label="Email" hint="Used as sign-in ID" className="sm:col-span-2"><input type="email" required {...b('email')} /></Field>
           <Field label="City"><input {...b('city')} /></Field>
-          <Field label="Emergency contact name"><input {...b('emergency_name')} /></Field>
-          <Field label="Relation"><input {...b('emergency_relation')} /></Field>
-          <Field label="Emergency phone"><input {...b('emergency_phone')} /></Field>
+          <Field label="State"><input {...b('state')} /></Field>
+          <Field label="Height (cm)"><input type="number" {...b('height_cm')} /></Field>
+        </div>
+        <div>
+          <p className="mb-3 text-sm font-semibold text-slate-800">Emergency contact</p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Name"><input {...b('emergency_name')} /></Field>
+            <Field label="Relation"><input {...b('emergency_relation')} placeholder="Spouse" /></Field>
+            <Field label="Phone"><input {...b('emergency_phone')} /></Field>
+          </div>
         </div>
         <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={busy}>{busy ? 'Registering…' : 'Register & issue card'}</button></div>
       </form>

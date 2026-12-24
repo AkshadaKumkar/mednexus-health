@@ -260,10 +260,16 @@ export default function Landing() {
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
           <p className="text-center text-sm font-bold tracking-wider text-blue-600 uppercase">MedNexus in numbers</p>
           <div className="mx-auto mt-7 grid max-w-4xl grid-cols-2 gap-6 sm:grid-cols-4">
-            {[['Hospitals', stats?.hospitals], ['Doctors', stats?.doctors], ['Patients', stats?.patients], ['Records', stats?.records]].map(([l, v]) => (
+            {[
+              ['Hospitals', stats?.hospitals, 'On the network'],
+              ['Doctors', stats?.doctors, 'Verified & active'],
+              ['Patients', stats?.patients, 'With a digital Health ID'],
+              ['Medical records', stats?.records, 'Visits, lab tests & documents'],
+            ].map(([l, v, hint]) => (
               <div key={l} className="rounded-2xl bg-blue-50/60 px-4 py-5 text-center">
                 <p className="text-4xl font-extrabold tracking-tight text-blue-700">{v ?? '–'}</p>
-                <p className="mt-1 text-sm font-medium text-slate-600">{l}</p>
+                <p className="mt-1 text-sm font-semibold text-slate-700">{l}</p>
+                <p className="mt-0.5 text-xs text-slate-500">{hint}</p>
               </div>
             ))}
           </div>

@@ -42,7 +42,7 @@ r.get('/stats', async (_req, res) => {
     Hospital.countDocuments({ status: 'approved' }),
     User.countDocuments({ role: 'doctor', status: 'active' }),
     Patient.countDocuments(),
-    Promise.all([Encounter.countDocuments(), Lab.countDocuments(), Document.countDocuments()]).then((x) => x.reduce((a, b) => a + b, 0)),
+    Promise.all([Encounter.countDocuments(), Lab.countDocuments(), Document.countDocuments({ patient_id: { $ne: null } })]).then((x) => x.reduce((a, b) => a + b, 0)),
   ]);
   res.json({ hospitals, doctors, patients, records, ai: llmEnabled() ? 'llm' : 'local' });
 });

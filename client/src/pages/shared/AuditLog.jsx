@@ -13,6 +13,8 @@ const ACTION_TONE = (a) => {
   return 'slate';
 };
 
+const isEmergency = (a) => !!a.emergency || /^EMERGENCY_/.test(a.action);
+
 function parseDetails(d) {
   if (!d) return '';
   try {
@@ -31,7 +33,7 @@ export default function AuditLog({ scope }) {
   const [emergency, setEmergency] = useState(false);
   const [q, setQ] = useState('');
   const [verify, setVerify] = useState(null);
-  const url = scope === 'admin' ? `/admin/audit?limit=1000${emergency ? '&emergency=1' : ''}` : '/hospital/audit';
+  const url = `${scope === 'admin' ? '/admin/audit' : '/hospital/audit'}?limit=1000${emergency ? '&emergency=1' : ''}`;
   const { data } = useFetch(url);
 
   const runVerify = async () => {
@@ -45,7 +47,7 @@ export default function AuditLog({ scope }) {
   };
 
   const rows = (data || [])
-    .filter((a) => scope === 'admin' || !emergency || a.emergency)
+    .filter((a) => !emergency || isEmergency(a))
     .filter((a) => !q || `${a.action} ${a.actor_name} ${a.patient_name ?? ''} ${a.details ?? ''}`.toLowerCase().includes(q.toLowerCase()));
 
   return (
@@ -79,7 +81,7 @@ export default function AuditLog({ scope }) {
             empty={{ title: 'No entries', icon: ScrollText }}
             columns={[
               { key: 'ts', label: 'Time', render: (a) => <span className="whitespace-nowrap text-xs">{fmtDateTime(a.ts)}</span> },
-              { key: 'action', label: 'Action', render: (a) => <Badge tone={ACTION_TONE(a.action)} icon={a.emergency ? Siren : undefined}>{a.action.replace(/_/g, ' ')}</Badge> },
+              { key: 'action', label: 'Action', render: (a) => <Badge tone={ACTION_TONE(a.action)} icon={isEmergency(a) ? Siren : undefined}>{a.action.replace(/_/g, ' ')}</Badge> },
               { key: 'actor_name', label: 'By', render: (a) => <div><p className="font-medium">{a.actor_name || 'System'}</p><p className="text-xs text-slate-500">{ROLE_LABEL[a.actor_role] || a.actor_role}</p></div> },
               { key: 'patient_name', label: 'Patient', render: (a) => a.patient_name || '—' },
               ...(scope === 'admin' ? [{ key: 'hospital_name', label: 'Hospital', render: (a) => a.hospital_name || '—' }] : []),

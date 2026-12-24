@@ -216,8 +216,8 @@ r.post('/:id/check-drug', requireRole('doctor', 'hospital_admin'), async (req, r
 
 r.get('/:id/fhir', async (req, res) => {
   const pid = patientIdParam(req);
-  await assertClinicalAccess(req, pid);
-  await audit(req, 'FHIR_EXPORTED', { patientId: pid });
+  const access = await assertClinicalAccess(req, pid);
+  await audit(req, 'FHIR_EXPORTED', { patientId: pid, emergency: access.mode === 'emergency' });
   const bundle = await patientBundle(pid);
   res.setHeader('Content-Type', 'application/fhir+json');
   res.setHeader('Content-Disposition', `attachment; filename="${bundle.entry[0].resource.id}-fhir-bundle.json"`);
