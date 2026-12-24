@@ -132,6 +132,7 @@ export const TestRequest = mongoose.model('TestRequest', schema({
   prescription_text: String,
   status: { type: String, default: 'pending' },
   report_document_id: Number,
+  rejection_reason: String,
   created_at: { type: String, default: now },
   updated_at: String,
 }));

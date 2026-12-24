@@ -2,7 +2,7 @@ import { Router } from 'express';
 import path from 'node:path';
 import multer from 'multer';
 import { z } from 'zod';
-import { Patient, Lab, Document, Blob, TestRequest, Laboratory, LAB_SERVICES, insert, update } from '../db.js';
+import { Patient, Doctor, Lab, Document, Blob, TestRequest, Laboratory, LAB_SERVICES, insert, update } from '../db.js';
 import { writeEncryptedBlob } from '../files.js';
 import { authenticate, requireRole, HttpError } from '../auth.js';
 import { audit } from '../audit.js';
@@ -72,9 +72,39 @@ r.get('/lookup', async (req, res) => {
 });
 
 // ---------- Doctor test requests (read-only prescription for the lab) ----------
+function labRequestFilter(lab, services) {
+  return {
+    $or: [
+      { lab_id: lab.id },
+      { lab_id: null, status: 'pending', test_type: { $in: services } },
+    ],
+  };
+}
+
+async function serializeTestRequests(lab, services, rows) {
+  const patients = await loadPatients([...new Set(rows.map((r) => r.patient_id).filter(Boolean))]);
+  const doctors = await loadDoctors([...new Set(rows.map((r) => r.doctor_id).filter(Boolean))]);
+  const hospitals = await loadHospitals([...new Set(rows.map((r) => r.hospital_id).filter(Boolean))]);
+  return rows.map((t) => {
+    const p = patients.get(t.patient_id);
+    const d = doctors.get(t.doctor_id);
+    return {
+      id: t.id, patient_id: t.patient_id, patient_name: p?.name ?? null, health_id: p?.health_id ?? null,
+      doctor_name: d?.name ?? null, specialization: d?.specialization ?? null,
+      hospital_name: hospitals.get(t.hospital_id)?.name ?? null,
+      lab_id: t.lab_id ?? null, mine: t.lab_id === lab.id, report_document_id: t.report_document_id ?? null,
+      test_type: t.test_type, prescription_text: t.prescription_text,
+      status: t.status, rejection_reason: t.rejection_reason ?? null,
+      created_at: t.created_at, updated_at: t.updated_at ?? null,
+      can_start: t.status === 'pending' && services.includes(t.test_type) && (!t.lab_id || t.lab_id === lab.id),
+    };
+  });
+}
+
 r.get('/requests', async (req, res) => {
   const q = z.object({ q: z.string().trim().optional() }).parse(req.query);
   const lab = req.user.lab;
+  if (!lab) throw new HttpError(403, 'Lab profile not linked to this account');
   const services = labServices(req);
   let filter;
   let patient = null;
@@ -84,34 +114,31 @@ r.get('/requests', async (req, res) => {
     const map = await loadPatients([pid]);
     patient = map.get(pid) || null;
   } else {
-    filter = {
-      $or: [
-        { lab_id: lab.id },
-        { lab_id: null, status: 'pending', test_type: { $in: services } },
-      ],
-    };
+    filter = labRequestFilter(lab, services);
   }
   const rows = await TestRequest.find(filter).sort({ id: -1 }).limit(200).lean();
-  const patients = await loadPatients([...new Set(rows.map((r) => r.patient_id))]);
-  const doctors = await loadDoctors([...new Set(rows.map((r) => r.doctor_id))]);
-  const hospitals = await loadHospitals([...new Set(rows.map((r) => r.hospital_id).filter(Boolean))]);
   res.json({
     patient: patient ? { id: patient.id, name: patient.name, health_id: patient.health_id, age: ageOf(patient.dob), gender: patient.gender, blood_group: patient.blood_group } : null,
     services,
-    requests: rows.map((t) => {
-      const p = patients.get(t.patient_id);
-      const d = doctors.get(t.doctor_id);
-      return {
-        id: t.id, patient_id: t.patient_id, patient_name: p?.name ?? null, health_id: p?.health_id ?? null,
-        doctor_name: d?.name ?? null, specialization: d?.specialization ?? null,
-        hospital_name: hospitals.get(t.hospital_id)?.name ?? null,
-        lab_id: t.lab_id ?? null, mine: t.lab_id === lab.id, report_document_id: t.report_document_id ?? null,
-        test_type: t.test_type, prescription_text: t.prescription_text,
-        status: t.status, created_at: t.created_at, updated_at: t.updated_at ?? null,
-        can_start: t.status === 'pending' && services.includes(t.test_type) && (!t.lab_id || t.lab_id === lab.id),
-      };
-    }),
+    requests: await serializeTestRequests(lab, services, rows),
   });
+});
+
+// Every request addressed to this lab, grouped for the Requested Tests page.
+r.get('/requested-tests', async (req, res) => {
+  const lab = req.user.lab;
+  if (!lab) throw new HttpError(403, 'Lab profile not linked to this account');
+  const services = labServices(req);
+  const rows = await TestRequest.find(labRequestFilter(lab, services)).sort({ id: -1 }).limit(500).lean();
+  const requests = await serializeTestRequests(lab, services, rows);
+  const counts = {
+    total: requests.length,
+    request: requests.filter((t) => t.status === 'pending').length,
+    completed: requests.filter((t) => t.status === 'completed').length,
+    pending: requests.filter((t) => t.status === 'in_progress').length,
+    rejected: requests.filter((t) => t.status === 'rejected').length,
+  };
+  res.json({ lab: { id: lab.id, name: lab.name }, services, counts, requests });
 });
 
 r.post('/requests/:id/start', async (req, res) => {
@@ -127,6 +154,40 @@ r.post('/requests/:id/start', async (req, res) => {
   const p = await Patient.findOne({ id: t.patient_id }).select('user_id').lean();
   await notify(p?.user_id, { type: 'info', title: 'Lab test in progress', body: `${lab.name} has started your ${t.test_type}. The report will appear in your records once ready.`, link: '/patient/records' });
   res.json({ ok: true, status: 'in_progress' });
+});
+
+r.post('/requests/:id/reject', async (req, res) => {
+  const lab = req.user.lab;
+  if (!lab) throw new HttpError(403, 'Lab profile not linked to this account');
+  const services = labServices(req);
+  const body = z.object({
+    reason: z.string().trim().max(300).optional().nullable().or(z.literal('').transform(() => null)),
+  }).parse(req.body || {});
+  const t = await TestRequest.findOne({ id: Number(req.params.id) }).lean();
+  if (!t) throw new HttpError(404, 'Test request not found');
+  if (t.lab_id && t.lab_id !== lab.id) throw new HttpError(403, 'This test is assigned to another laboratory');
+  if (!t.lab_id && !services.includes(t.test_type)) throw new HttpError(403, `Your lab has not enabled the ${t.test_type} service`);
+  if (t.status !== 'pending') throw new HttpError(409, `Only pending requests can be rejected (this one is ${String(t.status).replace(/_/g, ' ')})`);
+  await update(TestRequest, t.id, { status: 'rejected', lab_id: lab.id, rejection_reason: body.reason, updated_at: new Date().toISOString() });
+  await audit(req, 'TEST_REJECTED', {
+    entity: 'test_request', entityId: t.id, patientId: t.patient_id,
+    details: { test_type: t.test_type, reason: body.reason, lab: lab.name },
+  });
+  const p = await Patient.findOne({ id: t.patient_id }).select('user_id').lean();
+  await notify(p?.user_id, {
+    type: 'warning', title: 'Lab test request rejected',
+    body: `${lab.name} could not accept your ${t.test_type} request${body.reason ? `: ${body.reason}` : ''}. Please contact your doctor to choose another laboratory.`,
+    link: '/patient/records',
+  });
+  const doc = t.doctor_id ? await Doctor.findOne({ id: t.doctor_id }).select('user_id').lean() : null;
+  if (doc) {
+    await notify(doc.user_id, {
+      type: 'warning', title: 'Test request rejected',
+      body: `${lab.name} rejected the ${t.test_type} request${body.reason ? `: ${body.reason}` : ''}. Please choose another laboratory.`,
+      link: `/doctor/patients/${t.patient_id}`,
+    });
+  }
+  res.json({ ok: true, status: 'rejected' });
 });
 
 const upload = multer({

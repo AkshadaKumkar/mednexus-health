@@ -22,6 +22,7 @@ import miscRoutes from './routes/misc.js';
 import reviewRoutes from './routes/reviews.js';
 import recommendationRoutes from './routes/recommendations.js';
 import labRoutes from './routes/lab.js';
+import labDirectoryRoutes from './routes/labs.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -41,6 +42,7 @@ app.use('/api/doctor', doctorRoutes);
 app.use('/api/appointments', appointmentRoutes);
 app.use('/api/hospital', hospitalRoutes);
 app.use('/api/lab', labRoutes);
+app.use('/api/labs', labDirectoryRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/recommendations', recommendationRoutes);

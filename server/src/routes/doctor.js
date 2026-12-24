@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Consent, Patient, Doctor, Hospital, Encounter, Appointment, Allergy, Condition, Assignment, TestRequest, Laboratory, LAB_SERVICES, User, insert } from '../db.js';
-import { authenticate, requireRole, assertClinicalAccess } from '../auth.js';
+import { authenticate, requireRole, assertClinicalAccess, HttpError } from '../auth.js';
 import { audit } from '../audit.js';
 import { notify } from '../events.js';
 import { loadUsers, lastVisitMap } from '../store.js';
@@ -70,24 +70,31 @@ r.get('/patients', async (req, res) => {
 r.post('/test-requests', async (req, res) => {
   const data = z.object({
     patient_id: z.coerce.number().int().positive(),
+    lab_id: z.coerce.number().int().positive(),
     test_type: z.enum(LAB_SERVICES),
     prescription_text: z.string().trim().min(3).max(1000),
   }).parse(req.body);
   await assertClinicalAccess(req, data.patient_id);
+  const lab = await Laboratory.findOne({ id: data.lab_id, status: { $in: ['active', 'approved'] } }).lean();
+  if (!lab) throw new HttpError(400, 'Selected laboratory is not available');
+  const labServices = lab.services?.length ? lab.services : LAB_SERVICES;
+  if (!labServices.includes(data.test_type)) throw new HttpError(400, `Selected laboratory does not offer ${data.test_type}`);
   const d = req.user.doctor;
   const id = await insert(TestRequest, {
-    patient_id: data.patient_id, doctor_id: d.id, hospital_id: d.hospital_id,
+    patient_id: data.patient_id, doctor_id: d.id, hospital_id: d.hospital_id, lab_id: lab.id,
     test_type: data.test_type, prescription_text: data.prescription_text, status: 'pending',
   });
-  await audit(req, 'TEST_REQUESTED', { entity: 'test_request', entityId: id, patientId: data.patient_id, details: { test_type: data.test_type } });
-  const labs = await Laboratory.find({ status: { $in: ['active', 'approved'] }, services: data.test_type }).lean();
-  for (const lab of labs) {
-    const u = await User.findOne({ role: 'lab', lab_id: lab.id, status: 'active' }).select('id').lean();
-    if (u) await notify(u.id, { type: 'info', title: 'New test request', body: `Dr. ${req.user.name} requested a ${data.test_type}. Scan the patient card to view the prescription.`, link: '/lab/scan' });
+  await audit(req, 'TEST_REQUESTED', {
+    entity: 'test_request', entityId: id, patientId: data.patient_id,
+    details: { test_type: data.test_type, lab_id: lab.id, lab: lab.name },
+  });
+  const labUsers = await User.find({ role: 'lab', lab_id: lab.id, status: 'active' }).select('id').lean();
+  for (const u of labUsers) {
+    await notify(u.id, { type: 'info', title: 'New test request', body: `Dr. ${req.user.name} requested a ${data.test_type}. Open Requested Tests to view the prescription.`, link: '/lab/requests' });
   }
   const p = await Patient.findOne({ id: data.patient_id }).select('user_id').lean();
-  await notify(p?.user_id, { type: 'info', title: 'Lab test ordered', body: `Dr. ${req.user.name} ordered a ${data.test_type}. Visit any network lab with your health card.`, link: '/patient/records' });
-  res.status(201).json({ id });
+  await notify(p?.user_id, { type: 'info', title: 'Lab test ordered', body: `Dr. ${req.user.name} ordered a ${data.test_type} at ${lab.name}. Visit ${lab.name} with your health card.`, link: '/patient/records' });
+  res.status(201).json({ id, lab_id: lab.id, lab_name: lab.name });
 });
 
 r.get('/test-requests', async (req, res) => {

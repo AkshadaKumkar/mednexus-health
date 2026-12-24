@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import clsx from 'clsx';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine } from 'recharts';
@@ -33,7 +33,7 @@ export default function PatientChart({ patientId, role, headerActions }) {
     { id: 'meds', label: 'Medications', icon: Pill, count: activeMeds.length },
     { id: 'problems', label: 'Conditions & Allergies', icon: AlertTriangle, count: rec.conditions.length + rec.allergies.length },
     { id: 'labs', label: 'Lab Results', icon: FlaskConical, count: rec.labs.length },
-    { id: 'tests', label: 'Test Requests', icon: ClipboardList, count: (rec.test_requests || []).filter((t) => t.status !== 'completed').length },
+    { id: 'tests', label: 'Test Requests', icon: ClipboardList, count: (rec.test_requests || []).filter((t) => !['completed', 'rejected'].includes(t.status)).length },
     { id: 'history', label: 'Vaccines & Procedures', icon: Syringe },
     { id: 'docs', label: 'Documents', icon: FileText, count: rec.documents.length },
   ];
@@ -365,18 +365,45 @@ const LAB_SERVICES = ['Blood Test', 'Urine Test', 'Sonography', 'X-Ray'];
 function Tests({ rec, patientId, role, reload }) {
   const canOrder = role === 'doctor' || role === 'hospital';
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ test_type: LAB_SERVICES[0], prescription_text: '' });
+  const [labs, setLabs] = useState([]);
+  const [labsLoading, setLabsLoading] = useState(false);
+  const [f, setF] = useState({ test_type: LAB_SERVICES[0], lab_id: '', prescription_text: '' });
   const [busy, setBusy] = useState(false);
   const rows = rec.test_requests || [];
   const docs = rec.documents || [];
+  const availableLabs = labs.filter((l) => (l.services?.length ? l.services : LAB_SERVICES).includes(f.test_type));
+
+  useEffect(() => {
+    if (!open) return;
+    if (availableLabs.some((l) => String(l.id) === String(f.lab_id))) return;
+    setF((prev) => ({ ...prev, lab_id: availableLabs[0] ? String(availableLabs[0].id) : '' }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, labs, f.test_type, f.lab_id]);
+
+  const openOrder = async () => {
+    setOpen(true);
+    setLabsLoading(true);
+    try {
+      setLabs(await api.get('/labs'));
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setLabsLoading(false);
+    }
+  };
+
   const submit = async (e) => {
     e.preventDefault();
+    if (!f.lab_id) return toast.error('Select a laboratory');
+    const selected = availableLabs.find((l) => String(l.id) === String(f.lab_id));
     setBusy(true);
     try {
-      await api.post(role === 'hospital' ? '/hospital/test-requests' : '/doctor/test-requests', { patient_id: patientId, ...f });
-      toast.success('Test ordered — nearby labs have been notified');
+      await api.post(role === 'hospital' ? '/hospital/test-requests' : '/doctor/test-requests', {
+        patient_id: patientId, lab_id: Number(f.lab_id), test_type: f.test_type, prescription_text: f.prescription_text,
+      });
+      toast.success(`Test request sent to ${selected?.name || 'the selected laboratory'}`);
       setOpen(false);
-      setF({ test_type: LAB_SERVICES[0], prescription_text: '' });
+      setF({ test_type: LAB_SERVICES[0], lab_id: '', prescription_text: '' });
       reload();
     } catch (err) {
       toast.error(err.message);
@@ -387,8 +414,8 @@ function Tests({ rec, patientId, role, reload }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-slate-500">Tests ordered by doctors. Any network lab offering the service can view the request after scanning the patient's card.</p>
-        {canOrder && <button className="btn-primary btn-sm" onClick={() => setOpen(true)}><Send className="h-3.5 w-3.5" /> Order test</button>}
+        <p className="text-sm text-slate-500">Tests ordered by doctors and sent to the selected laboratory.</p>
+        {canOrder && <button className="btn-primary btn-sm" onClick={openOrder}><Send className="h-3.5 w-3.5" /> Order test</button>}
       </div>
       {rows.length === 0 ? <Empty title="No test requests" text="Tests ordered for this patient will appear here." icon={ClipboardList} /> : rows.map((t) => {
         const report = docs.find((d) => d.id === t.report_document_id);
@@ -406,6 +433,7 @@ function Tests({ rec, patientId, role, reload }) {
               Ordered by {t.doctor_name ? `Dr. ${t.doctor_name}` : t.doctor_id ? 'a doctor' : 'hospital front desk'}{t.doctor_specialization ? ` · ${t.doctor_specialization}` : ''}
               {t.lab_name ? ` · ${t.lab_name}` : ''}
             </p>
+            {t.status === 'rejected' && t.rejection_reason && <p className="mt-1 text-xs font-medium text-rose-600">Rejected by lab: {t.rejection_reason}</p>}
             {report && (
               <button className="btn-ghost btn-sm mt-2 text-sky-700" onClick={() => openBlob(`/documents/${report.id}`, report.filename).catch((e) => toast.error(e.message))}>
                 <FileCheck2 className="h-3.5 w-3.5" /> View report — {report.title}
@@ -421,10 +449,16 @@ function Tests({ rec, patientId, role, reload }) {
               {LAB_SERVICES.map((s) => <option key={s}>{s}</option>)}
             </select>
           </Field>
+          <Field label="Laboratory" hint={labsLoading ? 'Loading laboratories…' : availableLabs.length ? 'The request will go only to the selected laboratory.' : 'No active laboratory offers this test right now.'}>
+            <select className="input" required value={f.lab_id} disabled={labsLoading || availableLabs.length === 0} onChange={(e) => setF({ ...f, lab_id: e.target.value })}>
+              {availableLabs.length === 0 && <option value="">No laboratory available</option>}
+              {availableLabs.map((l) => <option key={l.id} value={l.id}>{l.name}{l.city ? ` — ${l.city}` : ''}</option>)}
+            </select>
+          </Field>
           <Field label="Prescription / instructions" hint="Visible to the lab and the patient.">
             <textarea className="input min-h-24" required minLength={3} value={f.prescription_text} onChange={(e) => setF({ ...f, prescription_text: e.target.value })} placeholder="e.g. CBC, LFT and Thyroid profile. Fasting sample preferred." />
           </Field>
-          <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={() => setOpen(false)}>Cancel</button><button className="btn-primary" disabled={busy}>{busy ? 'Ordering…' : 'Send to labs'}</button></div>
+          <div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={() => setOpen(false)}>Cancel</button><button className="btn-primary" disabled={busy || labsLoading || !f.lab_id}>{busy ? 'Sending…' : 'Send to lab'}</button></div>
         </form>
       </Modal>
     </div>

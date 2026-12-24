@@ -65,9 +65,9 @@ export default function LabDashboard() {
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="card p-5 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold text-slate-900">Test requests</h3>
-            <Link to="/lab/scan" className="flex items-center gap-1 text-sm font-semibold text-sky-600 hover:underline">Scan to find <ArrowRight className="h-4 w-4" /></Link>
+            <Link to="/lab/requests" className="flex items-center gap-1 text-sm font-semibold text-sky-600 hover:underline">Requested Tests <ArrowRight className="h-4 w-4" /></Link>
           </div>
           <Table
             rows={open}

@@ -227,9 +227,9 @@ async function seed() {
   await insert(Assignment, { patient_id: P.sneha.id, doctor_id: D.sameer.id, hospital_id: H.lifeline, assigned_by: A.lifeline, status: 'active' });
   await insert(Assignment, { patient_id: P.rahul.id, doctor_id: D.sameer.id, hospital_id: H.lifeline, assigned_by: A.lifeline, status: 'active' });
 
-  // Doctor-ordered lab test waiting for a lab to pick it up.
+  // Doctor-ordered lab test waiting for the selected lab to pick it up.
   await insert(TestRequest, {
-    patient_id: P.rahul.id, doctor_id: D.ananya.id, hospital_id: H.lifeline, test_type: 'Blood Test',
+    patient_id: P.rahul.id, doctor_id: D.ananya.id, hospital_id: H.lifeline, lab_id: labId, test_type: 'Blood Test',
     prescription_text: 'CBC, LFT and Thyroid profile. Patient advised fasting 8–10 hours before sample collection. Follow-up with reports in 5 days.',
     status: 'pending',
   });
@@ -300,7 +300,7 @@ async function seed() {
   await insert(Notification, { user_id: P.vikram.uid, type: 'emergency', title: 'Emergency access to your records', body: 'Dr. Sameer Joshi used emergency access after your fall. Access has expired.', link: '/patient/consents', read: true });
   await insert(Notification, { user_id: P.rahul.uid, type: 'info', title: 'Lab report uploaded', body: 'Prime Diagnostics Laboratory uploaded "Complete Blood Count (CBC)" with 4 test results to your profile.', link: '/patient/records', read: true });
   await insert(Notification, { user_id: P.rahul.uid, type: 'info', title: 'Lab test ordered', body: 'Dr. Ananya Kulkarni ordered a Blood Test. Visit any network lab with your health card.', link: '/patient/records' });
-  await insert(Notification, { user_id: B.prime.uid, type: 'info', title: 'New test request', body: 'Dr. Ananya Kulkarni requested a Blood Test. Scan the patient card to view the prescription.', link: '/lab/scan' });
+  await insert(Notification, { user_id: B.prime.uid, type: 'info', title: 'New test request', body: 'Dr. Ananya Kulkarni requested a Blood Test. Open Requested Tests to view the prescription.', link: '/lab/requests' });
   await insert(Notification, { user_id: D.sameer.uid, type: 'info', title: 'Patient assigned to you', body: 'Sneha Pawar was assigned to you by the front desk. Request record consent to review her history.', link: '/doctor/patients' });
   await insert(Notification, { user_id: citycareUid, type: 'info', title: 'Registration submitted', body: 'Citycare Diagnostics is awaiting network approval. You can sign in once approved.', link: '/lab' });
 

@@ -44,6 +44,7 @@ const AdminLabs = lazy(() => import('./pages/admin/Labs'));
 const AdminUsers = lazy(() => import('./pages/admin/Users'));
 
 const LabDashboard = lazy(() => import('./pages/lab/Dashboard'));
+const LabRequestedTests = lazy(() => import('./pages/lab/RequestedTests'));
 const LabScan = lazy(() => import('./pages/lab/Scan'));
 const LabUpload = lazy(() => import('./pages/lab/Upload'));
 const LabReports = lazy(() => import('./pages/lab/Reports'));
@@ -108,6 +109,7 @@ export default function App() {
         <Route path="/hospital/audit" element={<Guard roles={['hospital_admin']}><AuditLog scope="hospital" /></Guard>} />
 
         <Route path="/lab" element={<Guard roles={['lab']}><LabDashboard /></Guard>} />
+        <Route path="/lab/requests" element={<Guard roles={['lab']}><LabRequestedTests /></Guard>} />
         <Route path="/lab/scan" element={<Guard roles={['lab']}><LabScan /></Guard>} />
         <Route path="/lab/upload" element={<Guard roles={['lab']}><LabUpload /></Guard>} />
         <Route path="/lab/reports" element={<Guard roles={['lab']}><LabReports /></Guard>} />

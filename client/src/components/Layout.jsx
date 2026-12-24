@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import {
   LayoutDashboard, IdCard, FileHeart, ShieldCheck, CalendarDays, History, UserCog, Users, ScanLine, Building2,
   ScrollText, Bell, LogOut, Menu, X, Settings, Bot, CheckCheck, AlertTriangle, Upload, FileText, FlaskConical,
-  Activity, ChevronLeft, ChevronRight,
+  Activity, ChevronLeft, ChevronRight, ClipboardList,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import { api, subscribe } from '../lib/api';
@@ -40,6 +40,7 @@ const NAV = {
   ],
   lab: [
     { to: '/lab', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/lab/requests', label: 'Requested Tests', icon: ClipboardList },
     { to: '/lab/scan', label: 'Scan / Find Patient', icon: ScanLine },
     { to: '/lab/upload', label: 'Upload Report', icon: Upload },
     { to: '/lab/reports', label: 'My Reports', icon: FileText },
