@@ -18,11 +18,53 @@ export default function HospitalAppointments() {
   const [visit, setVisit] = useState(null);
   if (!data || !doctors || !pending || !completedPatients) return <PageLoader />;
   const active = doctors.filter((d) => d.status === 'active');
-  const rows = tab === 'all'
-    ? data
-    : tab === 'rejected'
-      ? data.filter((a) => ['rejected', 'cancelled'].includes(a.status))
-      : data.filter((a) => a.status === tab);
+  const rows = tab === 'rejected'
+    ? data.filter((a) => ['rejected', 'cancelled'].includes(a.status))
+    : data.filter((a) => a.status === tab);
+  const shownApptIds = new Set([
+    ...pending.map((p) => p.appointment?.id).filter(Boolean),
+    ...completedPatients.map((p) => p.appointment?.id).filter(Boolean),
+  ]);
+  const totalRows = [
+    ...pending.map((p) => ({
+      key: `pending-${p.patient_id}-${p.doctor.id}`,
+      when: { date: p.appointment?.date || p.assigned_at, time: p.appointment?.time || '' },
+      patient_id: p.patient_id,
+      patient_name: p.name,
+      health_id: p.health_id,
+      patient_phone: p.phone,
+      detail: p.appointment
+        ? `${p.appointment.reason || p.appointment.department || 'Consultation'} · ${String(p.appointment.status).replace(/_/g, ' ')}`
+        : 'Pending visit · assigned at front desk',
+      doctor_name: p.doctor.name,
+      doctor_spec: p.doctor.specialization,
+      status: 'pending',
+    })),
+    ...completedPatients.map((p) => ({
+      key: `completed-${p.patient_id}-${p.doctor.id}`,
+      when: { date: p.completed_at, time: '' },
+      patient_id: p.patient_id,
+      patient_name: p.name,
+      health_id: p.health_id,
+      patient_phone: p.phone,
+      detail: p.last_diagnosis ? `Visit completed · ${p.last_diagnosis}` : 'Visit completed',
+      doctor_name: p.doctor.name,
+      doctor_spec: p.doctor.specialization,
+      status: 'completed',
+    })),
+    ...data.filter((a) => !shownApptIds.has(a.id)).map((a) => ({
+      key: `apt-${a.id}`,
+      when: { date: a.date, time: a.time },
+      patient_id: a.patient_id,
+      patient_name: a.patient_name,
+      health_id: a.health_id,
+      patient_phone: a.patient_phone,
+      detail: `${a.reason || 'Consultation'} · ${a.department || 'General'}`,
+      doctor_name: a.doctor_name,
+      doctor_spec: a.specialization,
+      status: a.status,
+    })),
+  ].sort((a, b) => String(b.when.date || '').localeCompare(String(a.when.date || '')));
   const reloadAll = () => { reload(); reloadPending(); reloadCompleted(); };
   const update = async (a, body, msg) => {
     setBusyId(a.id);
@@ -58,7 +100,7 @@ export default function HospitalAppointments() {
             { id: 'confirmed', label: 'Confirmed', count: count('confirmed') },
             { id: 'completed', label: 'Completed', count: completedPatients.length },
             { id: 'rejected', label: 'Rejected', count: data.filter((a) => ['rejected', 'cancelled'].includes(a.status)).length },
-            { id: 'all', label: 'All', count: data.length },
+            { id: 'total', label: 'Total', count: totalRows.length },
           ]} />
         </div>
         {tab === 'pending' ? (
@@ -155,6 +197,52 @@ export default function HospitalAppointments() {
               {
                 key: 'actions', label: '', className: 'text-right', render: (p) => (
                   <Link to={`/hospital/patients/${p.patient_id}`} className="btn-secondary btn-sm"><Eye className="h-3.5 w-3.5" /> View record</Link>
+                ),
+              },
+            ]}
+          />
+        ) : tab === 'total' ? (
+          <Table
+            rows={totalRows}
+            rowKey={(r) => r.key}
+            empty={{ title: 'Nothing here yet', icon: CalendarDays, text: 'Pending patients, completed visits and appointment requests all appear here together.' }}
+            columns={[
+              {
+                key: 'when', label: 'When', render: (r) => (
+                  <div>
+                    <p className="font-semibold">{fmtDate(r.when.date)}</p>
+                    {r.when.time && <p className="text-xs text-slate-500">{r.when.time}</p>}
+                  </div>
+                ),
+              },
+              {
+                key: 'patient_name', label: 'Patient', render: (r) => (
+                  <div>
+                    <Link to={`/hospital/patients/${r.patient_id}`} className="font-semibold hover:text-blue-700 hover:underline">{r.patient_name}</Link>
+                    <p className="font-mono text-xs text-slate-500">{r.health_id}</p>
+                    {r.patient_phone && <p className="text-xs font-semibold text-slate-600">{r.patient_phone}</p>}
+                  </div>
+                ),
+              },
+              { key: 'detail', label: 'Details', render: (r) => <p className="text-sm text-slate-700">{r.detail}</p> },
+              {
+                key: 'doctor', label: 'Doctor', render: (r) => r.doctor_name ? (
+                  <div>
+                    <p className="font-semibold text-slate-800">Dr. {r.doctor_name}</p>
+                    {r.doctor_spec && <p className="text-xs text-slate-500">{r.doctor_spec}</p>}
+                  </div>
+                ) : <span className="text-xs text-slate-500">Not assigned</span>,
+              },
+              {
+                key: 'status', label: 'Status', render: (r) => r.status === 'pending'
+                  ? <Badge tone="amber" icon={Hourglass}>Pending</Badge>
+                  : r.status === 'completed'
+                    ? <Badge tone="teal" icon={BadgeCheck}>Completed</Badge>
+                    : <StatusBadge status={r.status} />,
+              },
+              {
+                key: 'actions', label: '', className: 'text-right', render: (r) => (
+                  <Link to={`/hospital/patients/${r.patient_id}`} className="btn-secondary btn-sm"><Eye className="h-3.5 w-3.5" /> View record</Link>
                 ),
               },
             ]}
