@@ -14,6 +14,7 @@ import { audit } from '../audit.js';
 import { notify } from '../events.js';
 import { createPatient, createDoctor } from './auth.js';
 import { loadUsers, lastVisitMap } from '../store.js';
+import { setTreatingDoctor } from '../treatingDoctor.js';
 import { ageOf } from '../ai.js';
 import { resolvePatientId } from '../lookup.js';
 import { generateHealthId, randomToken, decrypt, sha256 } from '../crypto.js';
@@ -519,14 +520,31 @@ r.post('/assign', async (req, res) => {
   if (!doctor) throw new HttpError(404, 'Doctor not found at this hospital');
   const docUser = await User.findOne({ id: doctor.user_id, role: 'doctor', status: 'active' }).select('id name').lean();
   if (!docUser) throw new HttpError(400, 'This doctor is not active');
-  const existing = await Assignment.findOne({ patient_id: pid, doctor_id: doctor_id, hospital_id: h, status: 'active' }).lean();
-  if (existing) await update(Assignment, existing.id, { updated_at: new Date().toISOString() });
-  else await insert(Assignment, { patient_id: pid, doctor_id: doctor_id, hospital_id: h, assigned_by: req.user.id, status: 'active' });
   const p = await getPatientOr404(pid);
+  const assigned = await setTreatingDoctor({
+    patientId: pid, doctorId: doctor_id, hospitalId: h, assignedBy: req.user.id, source: 'front_desk',
+  });
+  const previousDoctors = assigned.previousDoctorIds.length
+    ? await Doctor.find({ id: { $in: assigned.previousDoctorIds } }).lean()
+    : [];
+  const previousUsers = await loadUsers(previousDoctors.map((d) => d.user_id));
+  const previous = previousDoctors.map((d) => ({ id: d.id, user_id: d.user_id, name: previousUsers.get(d.user_id)?.name ?? null }));
   await audit(req, 'PATIENT_ASSIGNED', {
     entity: 'patient', entityId: pid, patientId: pid, hospitalId: h,
-    details: { doctor_id, doctor_name: docUser.name, healthId: p.health_id, already: !!existing },
+    details: {
+      doctor_id, doctor_name: docUser.name, healthId: p.health_id, already: assigned.already,
+      previous_doctors: previous.map(({ id, name }) => ({ id, name })),
+      moved_appointments: assigned.movedAppointments.length,
+    },
   });
+  for (const prev of previous) {
+    if (!prev.user_id) continue;
+    await notify(prev.user_id, {
+      type: 'warning', title: 'Patient reassigned',
+      body: `${p.name} (${p.health_id}) is now assigned to Dr. ${docUser.name}.${assigned.movedAppointments.length ? ' Their open appointment was moved to the new doctor.' : ''}`,
+      link: '/doctor/patients',
+    });
+  }
   await notify(docUser.id, {
     type: 'info', title: 'Patient assigned to you',
     body: `${p.name} (${p.health_id}) was assigned to you by the ${req.user.name} front desk. Request record consent if you need their history.`,
@@ -541,7 +559,15 @@ r.post('/assign', async (req, res) => {
     });
     await audit(req, 'CONSENT_REQUESTED', { entity: 'consent', entityId: cid, patientId: pid, hospitalId: h, details: { via: 'assignment', doctor_id } });
   }
-  res.json({ ok: true, patient: { id: p.id, name: p.name, health_id: p.health_id }, doctor: { id: doctor.id, name: docUser.name, specialization: doctor.specialization }, already: !!existing });
+  res.json({
+    ok: true,
+    patient: { id: p.id, name: p.name, health_id: p.health_id },
+    doctor: { id: doctor.id, name: docUser.name, specialization: doctor.specialization },
+    already: assigned.already,
+    replaced: previous.length > 0,
+    previous_doctors: previous.map(({ id, name }) => ({ id, name })),
+    moved_appointments: assigned.movedAppointments.length,
+  });
 });
 
 // ---------- Hospital profile, services, privacy and license documents ----------

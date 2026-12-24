@@ -37,12 +37,13 @@ export default function HospitalAppointments() {
   const confirmAppointment = (a) => {
     const doc = assign[a.id] ?? a.doctor_id;
     if (!doc) return toast.error('Select a doctor before confirming');
-    update(a, { status: 'confirmed', doctor_id: Number(doc) }, 'Appointment confirmed — patient notified');
+    const picked = active.find((d) => String(d.id) === String(doc));
+    update(a, { status: 'confirmed', doctor_id: Number(doc) }, picked ? `Appointment confirmed — patient assigned to Dr. ${picked.name}` : 'Appointment confirmed — patient notified');
   };
   const count = (s) => data.filter((a) => a.status === s).length;
   return (
     <div>
-      <PageHeader title="Appointment Desk" subtitle="Review patient requests, assign a doctor and confirm or reject bookings" icon={CalendarDays} />
+      <PageHeader title="Appointment Desk" subtitle="Review requests, assign a doctor and confirm bookings — confirming replaces the patient's current assigned doctor" icon={CalendarDays} />
       <div className="card">
         <div className="px-4 pt-2">
           <Tabs value={tab} onChange={setTab} tabs={[

@@ -4,6 +4,7 @@ import { Appointment, Hospital, Doctor, Patient, User, Consent, Assignment, inse
 import { authenticate, activeConsent, HttpError } from '../auth.js';
 import { audit } from '../audit.js';
 import { notify } from '../events.js';
+import { setTreatingDoctor } from '../treatingDoctor.js';
 
 const r = Router();
 r.use(authenticate);
@@ -107,7 +108,13 @@ r.patch('/:id', async (req, res) => {
     patch.completed_by = u.id;
   }
   await update(Appointment, a.id, patch);
-  await audit(req, 'APPOINTMENT_UPDATED', { entity: 'appointment', entityId: a.id, patientId: a.patient_id, hospitalId: a.hospital_id, details: patch });
+
+  let reassigned = null;
+  if (data.status === 'confirmed' && doctorId) {
+    reassigned = await setTreatingDoctor({
+      patientId: a.patient_id, doctorId, hospitalId: a.hospital_id, assignedBy: u.id, source: 'appointment',
+    });
+  }
   if (data.status === 'completed' && doctorId) {
     const closed = await Assignment.updateMany(
       { patient_id: a.patient_id, doctor_id: doctorId, hospital_id: a.hospital_id, status: 'active' },
@@ -120,6 +127,31 @@ r.patch('/:id', async (req, res) => {
       });
     }
   }
+  if (['cancelled', 'rejected', 'no_show'].includes(data.status) && doctorId) {
+    const nowIso = new Date().toISOString();
+    const anotherOpen = await Appointment.exists({
+      patient_id: a.patient_id, doctor_id: doctorId, hospital_id: a.hospital_id,
+      status: { $in: ['requested', 'confirmed'] }, id: { $ne: a.id },
+    });
+    if (!anotherOpen) {
+      const removed = await Assignment.updateMany(
+        { patient_id: a.patient_id, doctor_id: doctorId, hospital_id: a.hospital_id, status: 'active', source: 'appointment' },
+        { $set: { status: 'removed', updated_at: nowIso } },
+      );
+      if (removed.modifiedCount) {
+        await audit(req, 'PATIENT_ASSIGNMENT_REMOVED', {
+          entity: 'appointment', entityId: a.id, patientId: a.patient_id, hospitalId: a.hospital_id,
+          details: { doctor_id: doctorId, reason: `appointment_${data.status}` },
+        });
+      }
+    }
+  }
+  const auditDetails = { ...patch };
+  if (reassigned?.previousDoctorIds.length) {
+    auditDetails.reassigned_from = reassigned.previousDoctorIds;
+    auditDetails.moved_appointments = reassigned.movedAppointments.length;
+  }
+  await audit(req, 'APPOINTMENT_UPDATED', { entity: 'appointment', entityId: a.id, patientId: a.patient_id, hospitalId: a.hospital_id, details: auditDetails });
 
   const patient = await Patient.findOne({ id: a.patient_id }).select('user_id').lean();
   const nextDate = data.date || a.date;
@@ -138,6 +170,17 @@ r.patch('/:id', async (req, res) => {
 
   if (data.status === 'confirmed' && doctorId) {
     const doc = await Doctor.findOne({ id: doctorId }).select('user_id hospital_id').lean();
+    const assignedName = (await User.findOne({ id: doc?.user_id }).select('name').lean())?.name ?? 'the new doctor';
+    if (reassigned?.previousDoctorIds.length) {
+      const prevDocs = await Doctor.find({ id: { $in: reassigned.previousDoctorIds } }).select('user_id').lean();
+      for (const pd of prevDocs) {
+        await notify(pd.user_id, {
+          type: 'warning', title: 'Patient reassigned',
+          body: `${a.patient_name} (${a.health_id}) is now assigned to Dr. ${assignedName}.${reassigned.movedAppointments.length ? ' Their open appointment was moved to the new doctor.' : ''}`,
+          link: '/doctor/appointments',
+        });
+      }
+    }
     await notify(doc?.user_id, { type: 'info', title: 'Appointment assigned', body: `${a.patient_name} (${a.health_id}) · ${nextDate} ${nextTime}`, link: '/doctor/appointments' });
     // Confirmed appointment auto-raises a consent request so the doctor can prepare; the patient still decides.
     if (!(await activeConsent(a.patient_id, doctorId)) && !(await Consent.findOne({ patient_id: a.patient_id, doctor_id: doctorId, status: 'pending' }))) {

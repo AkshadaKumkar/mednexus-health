@@ -55,7 +55,14 @@ export default function HospitalScan() {
     setAssigning(true);
     try {
       const r = await api.post('/hospital/assign', { q: patient.health_id, doctor_id: Number(assignDoc) });
-      toast.success(r.already ? `Dr. ${r.doctor.name} is already assigned to this patient` : `Assigned to Dr. ${r.doctor.name}`);
+      const prev = r.previous_doctors?.map((d) => `Dr. ${d.name}`).join(', ');
+      toast.success(
+        r.already
+          ? `Dr. ${r.doctor.name} is already assigned to this patient`
+          : r.replaced && prev
+            ? `Reassigned to Dr. ${r.doctor.name} — removed ${prev}`
+            : `Assigned to Dr. ${r.doctor.name}`
+      );
       setAssignDoc('');
       await lookup(patient.health_id);
     } catch (e) {
@@ -158,7 +165,7 @@ export default function HospitalScan() {
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="rounded-xl bg-slate-50 px-4 py-3"><p className="text-xs text-slate-500">Last visit here</p><p className="font-semibold text-slate-800">{patient.last_visit_here ? fmtDate(patient.last_visit_here) : 'First visit'}</p></div>
                   <div className="rounded-xl bg-slate-50 px-4 py-3"><p className="text-xs text-slate-500">Pending tests</p><p className="font-semibold text-slate-800">{patient.pending_tests ?? 0}</p></div>
-                  <div className="rounded-xl bg-slate-50 px-4 py-3"><p className="text-xs text-slate-500">Assigned doctors</p><p className="font-semibold text-slate-800">{patient.assigned_to?.length ?? 0}</p></div>
+                  <div className="rounded-xl bg-slate-50 px-4 py-3"><p className="text-xs text-slate-500">Assigned doctor</p><p className="font-semibold text-slate-800">{patient.assigned_to?.length ? 1 : 0}</p></div>
                 </div>
                 {patient.incomplete && (
                   <Alert tone="amber" icon={Siren} title="Temporary emergency record">
@@ -167,13 +174,14 @@ export default function HospitalScan() {
                 )}
                 {patient.assigned_to?.length > 0 && (
                   <div className="space-y-2">
-                    <p className="text-sm font-semibold text-slate-800">Assigned to</p>
+                    <p className="text-sm font-semibold text-slate-800">Assigned doctor</p>
                     {patient.assigned_to.map((a) => (
                       <div key={a.doctor_id} className="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-2 text-sm">
                         <span className="font-semibold text-slate-800">Dr. {a.name} <span className="font-normal text-slate-500">· {a.specialization}</span></span>
                         <span className="text-xs text-slate-400">{fmtDate(a.created_at)}</span>
                       </div>
                     ))}
+                    <p className="text-xs text-slate-500">Only one doctor can be assigned. Choosing another will remove the current doctor and move any pending appointment to the new doctor.</p>
                   </div>
                 )}
                 <div className="flex flex-wrap items-center gap-2">
@@ -187,11 +195,11 @@ export default function HospitalScan() {
                         <option value="">Select doctor to assign…</option>
                         {activeDoctors.map((d) => {
                           const assigned = (patient.assigned_to || []).some((a) => a.doctor_id === d.id);
-                          return <option key={d.id} value={d.id}>Dr. {d.name}{d.specialization ? ` · ${d.specialization}` : ''}{assigned ? ' (assigned)' : ''}</option>;
+                          return <option key={d.id} value={d.id}>Dr. {d.name}{d.specialization ? ` · ${d.specialization}` : ''}{assigned ? ' (current)' : ''}</option>;
                         })}
                       </select>
                       <button type="button" className="btn-secondary" disabled={!assignDoc || assigning} onClick={assignDoctor}>
-                        <UserPlus className="h-4 w-4" /> {assigning ? 'Assigning…' : 'Assign doctor'}
+                        <UserPlus className="h-4 w-4" /> {assigning ? 'Assigning…' : patient.assigned_to?.length ? 'Reassign doctor' : 'Assign doctor'}
                       </button>
                     </div>
                   )}

@@ -102,8 +102,12 @@ export const Assignment = mongoose.model('Assignment', schema({
   hospital_id: { type: Number, index: true },
   assigned_by: Number,
   status: { type: String, default: 'active' },
+  source: { type: String, default: 'front_desk' },
   completed_at: String,
   completed_by: Number,
+  reassigned_to: Number,
+  reassigned_at: String,
+  reassigned_by: Number,
   created_at: { type: String, default: now },
   updated_at: String,
 }));
