@@ -14,6 +14,7 @@ const ACTION_TONE = (a) => {
 };
 
 const isEmergency = (a) => !!a.emergency || /^EMERGENCY_/.test(a.action);
+const isBreakGlass = (a) => a.emergency === true || a.action === 'EMERGENCY_ACCESS';
 
 function parseDetails(d) {
   if (!d) return '';
@@ -48,7 +49,7 @@ export default function AuditLog({ scope }) {
   };
 
   const rows = (data || [])
-    .filter((a) => scope !== 'admin' || !isEmergency(a))
+    .filter((a) => scope !== 'admin' || !isBreakGlass(a))
     .filter((a) => !emergencyActive || isEmergency(a))
     .filter((a) => !q || `${a.action} ${a.actor_name} ${a.patient_name ?? ''} ${a.details ?? ''}`.toLowerCase().includes(q.toLowerCase()));
 
