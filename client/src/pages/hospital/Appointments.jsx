@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { CalendarDays, Check, X, Phone, Eye, FilePlus2, Hourglass } from 'lucide-react';
+import { CalendarDays, Check, X, Phone, Eye, FilePlus2, Hourglass, BadgeCheck } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useFetch, fmtDate } from '../../lib/utils';
 import { PageHeader, PageLoader, Table, StatusBadge, Tabs, Badge } from '../../components/ui';
@@ -11,18 +11,19 @@ export default function HospitalAppointments() {
   const { data, reload } = useFetch('/appointments');
   const { data: doctors } = useFetch('/hospital/doctors');
   const { data: pending, reload: reloadPending } = useFetch('/hospital/pending-patients');
+  const { data: completedPatients, reload: reloadCompleted } = useFetch('/hospital/completed-patients');
   const [tab, setTab] = useState('pending');
   const [assign, setAssign] = useState({});
   const [busyId, setBusyId] = useState(null);
   const [visit, setVisit] = useState(null);
-  if (!data || !doctors || !pending) return <PageLoader />;
+  if (!data || !doctors || !pending || !completedPatients) return <PageLoader />;
   const active = doctors.filter((d) => d.status === 'active');
   const rows = tab === 'all'
     ? data
     : tab === 'rejected'
       ? data.filter((a) => ['rejected', 'cancelled'].includes(a.status))
       : data.filter((a) => a.status === tab);
-  const reloadAll = () => { reload(); reloadPending(); };
+  const reloadAll = () => { reload(); reloadPending(); reloadCompleted(); };
   const update = async (a, body, msg) => {
     setBusyId(a.id);
     try {
@@ -55,7 +56,7 @@ export default function HospitalAppointments() {
             { id: 'pending', label: 'Pending', count: pending.length },
             { id: 'requested', label: 'Requests', count: count('requested') },
             { id: 'confirmed', label: 'Confirmed', count: count('confirmed') },
-            { id: 'completed', label: 'Completed', count: count('completed') },
+            { id: 'completed', label: 'Completed', count: completedPatients.length },
             { id: 'rejected', label: 'Rejected', count: data.filter((a) => ['rejected', 'cancelled'].includes(a.status)).length },
             { id: 'all', label: 'All', count: data.length },
           ]} />
@@ -112,6 +113,48 @@ export default function HospitalAppointments() {
                     <button className="btn-primary btn-sm" onClick={() => setVisit(p)}><FilePlus2 className="h-3.5 w-3.5" /> New visit</button>
                     <Link to={`/hospital/patients/${p.patient_id}`} className="btn-secondary btn-sm"><Eye className="h-3.5 w-3.5" /> View record</Link>
                   </div>
+                ),
+              },
+            ]}
+          />
+        ) : tab === 'completed' ? (
+          <Table
+            rows={completedPatients}
+            rowKey={(p) => `${p.patient_id}-${p.doctor.id}`}
+            empty={{ title: 'No completed patients yet', icon: BadgeCheck, text: 'Once a visit is saved for a pending patient, they appear here as completed.' }}
+            columns={[
+              {
+                key: 'patient_name', label: 'Patient', render: (p) => (
+                  <div>
+                    <Link to={`/hospital/patients/${p.patient_id}`} className="font-semibold hover:text-blue-700 hover:underline">{p.name}</Link>
+                    <p className="font-mono text-xs text-slate-500">{p.health_id}</p>
+                    {p.phone && <p className="text-xs font-semibold text-slate-600">{p.phone}</p>}
+                  </div>
+                ),
+              },
+              {
+                key: 'doctor', label: 'Doctor', render: (p) => (
+                  <div>
+                    <p className="font-semibold text-slate-800">Dr. {p.doctor.name}</p>
+                    <p className="text-xs text-slate-500">{p.doctor.specialization}</p>
+                  </div>
+                ),
+              },
+              {
+                key: 'completed_at', label: 'Completed on', render: (p) => (
+                  <div>
+                    <p className="font-semibold text-slate-800">{fmtDate(p.completed_at)}</p>
+                    {p.appointment && <p className="text-xs text-slate-500">Appointment {fmtDate(p.appointment.date)} · {p.appointment.time}</p>}
+                  </div>
+                ),
+              },
+              { key: 'last_visit', label: 'Last visit', render: (p) => fmtDate(p.last_visit) },
+              { key: 'visits', label: 'Visits', render: (p) => <span className="font-semibold text-slate-800">{p.visits}</span> },
+              { key: 'last_diagnosis', label: 'Last diagnosis', render: (p) => <span className="text-sm text-slate-600">{p.last_diagnosis || '—'}</span> },
+              { key: 'status', label: 'Status', render: () => <Badge tone="teal" icon={BadgeCheck}>Completed</Badge> },
+              {
+                key: 'actions', label: '', className: 'text-right', render: (p) => (
+                  <Link to={`/hospital/patients/${p.patient_id}`} className="btn-secondary btn-sm"><Eye className="h-3.5 w-3.5" /> View record</Link>
                 ),
               },
             ]}

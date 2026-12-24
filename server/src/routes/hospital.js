@@ -252,6 +252,25 @@ r.get('/pending-patients', async (req, res) => {
   res.json(rows);
 });
 
+// Every completed patient across the hospital's doctors, for the Appointment Desk completed tab.
+r.get('/completed-patients', async (req, res) => {
+  const h = req.user.hospital_id;
+  const doctors = await Doctor.find({ hospital_id: h }).lean();
+  const boards = await Promise.all(doctors.map((d) => buildDoctorPatientBoard(d, h)));
+  const rows = boards.filter(Boolean).flatMap((b) => b.completedPatients.map((p) => ({
+    ...p,
+    doctor: {
+      id: b.doctor.id,
+      name: b.doctor.name,
+      specialization: b.doctor.specialization,
+      duty_status: b.doctor.duty_status,
+    },
+  })));
+  rows.sort((a, b) => String(b.completed_at || '').localeCompare(String(a.completed_at || '')));
+  await audit(req, 'COMPLETED_PATIENTS_VIEWED', { entity: 'hospital', entityId: h, details: { count: rows.length }, hospitalId: h });
+  res.json(rows);
+});
+
 r.post('/doctors', async (req, res) => {
   const data = z.object({
     name: z.string().trim().min(2), email: z.string().trim().toLowerCase().email(), phone: z.string().trim().min(8),
