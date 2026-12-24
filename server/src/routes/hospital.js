@@ -34,10 +34,9 @@ const startOfMonthsAgo = (n) => {
 r.get('/dashboard', async (req, res) => {
   const h = req.user.hospital_id;
   const start11 = startOfMonthsAgo(11);
-  const [hospital, doctors, pendingDoctors, encounters, pendingAppointments, emergencyAccesses, served, visitsByMonth, visitsByType, topDiagnoses] = await Promise.all([
+  const [hospital, doctors, encounters, pendingAppointments, emergencyAccesses, served, visitsByMonth, visitsByType, topDiagnoses] = await Promise.all([
     Hospital.findOne({ id: h }).lean(),
     User.countDocuments({ role: 'doctor', hospital_id: h, status: 'active' }),
-    User.countDocuments({ role: 'doctor', hospital_id: h, status: 'pending' }),
     Encounter.countDocuments({ hospital_id: h }),
     Appointment.countDocuments({ hospital_id: h, status: 'requested' }),
     Consent.countDocuments({ hospital_id: h, emergency: true }),
@@ -57,7 +56,7 @@ r.get('/dashboard', async (req, res) => {
   ]);
   res.json({
     hospital,
-    stats: { doctors, pendingDoctors, patientsServed: served.length, encounters, pendingAppointments, emergencyAccesses },
+    stats: { doctors, patientsServed: served.length, encounters, pendingAppointments, emergencyAccesses },
     visitsByMonth: visitsByMonth.map((v) => ({ month: v._id, visits: v.visits })),
     visitsByType: visitsByType.map((v) => ({ name: v._id, value: v.value })),
     topDiagnoses: topDiagnoses.map((v) => ({ name: v._id, value: v.value })),

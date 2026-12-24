@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { Building2, Stethoscope, UserCheck, Users, ClipboardList, CalendarClock, Siren, UserPlus } from 'lucide-react';
+import { Building2, Stethoscope, Users, ClipboardList, CalendarClock, Siren, UserPlus } from 'lucide-react';
 import { useFetch } from '../../lib/utils';
 import { PageHeader, PageLoader, Stat, Empty, Badge } from '../../components/ui';
 
@@ -14,9 +14,8 @@ export default function HospitalDashboard() {
     <div className="space-y-6">
       <PageHeader title={h.name} subtitle={`${h.type} · ${h.city}, ${h.state} · Code ${h.code}`} icon={Building2}
         actions={<Link to="/hospital/patients" className="btn-primary"><UserPlus className="h-4 w-4" /> Register walk-in patient</Link>} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         <Stat label="Active doctors" value={stats.doctors} icon={Stethoscope} tone="sky" />
-        <Stat label="Doctors to verify" value={stats.pendingDoctors} icon={UserCheck} tone="amber" />
         <Stat label="Patients served" value={stats.patientsServed} icon={Users} tone="teal" />
         <Stat label="Total visits" value={stats.encounters} icon={ClipboardList} tone="violet" />
         <Stat label="Appointment requests" value={stats.pendingAppointments} icon={CalendarClock} tone="amber" />
