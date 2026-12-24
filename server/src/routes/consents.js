@@ -93,9 +93,9 @@ r.post('/emergency', requireRole('doctor'), async (req, res) => {
   const id = await insert(Consent, { patient_id: p.id, doctor_id: doc.id, hospital_id: doc.hospital_id, status: 'approved', emergency: true, purpose: 'EMERGENCY ACCESS', reason, decided_at: plusDays(0), expires_at: plusHours(config.emergencyHours) });
   await audit(req, 'EMERGENCY_ACCESS', { entity: 'consent', entityId: id, patientId: p.id, emergency: true, details: { reason, hours: config.emergencyHours } });
   await notify(p.user_id, { type: 'emergency', title: 'Emergency access to your records', body: `Dr. ${req.user.name} used emergency access: "${reason}". Access expires in ${config.emergencyHours}h. You can revoke it anytime.`, link: '/patient/consents' });
-  const admins = await User.find({ $or: [{ role: 'hospital_admin', hospital_id: doc.hospital_id }, { role: 'super_admin' }] }).select('id role').lean();
+  const admins = await User.find({ role: 'hospital_admin', hospital_id: doc.hospital_id }).select('id').lean();
   for (const a of admins)
-    await notify(a.id, { type: 'emergency', title: 'Break-glass access used', body: `Dr. ${req.user.name} → ${p.name} (${p.health_id}): ${reason}`, link: a.role === 'super_admin' ? '/admin/audit' : '/hospital/audit' });
+    await notify(a.id, { type: 'emergency', title: 'Break-glass access used', body: `Dr. ${req.user.name} → ${p.name} (${p.health_id}): ${reason}`, link: '/hospital/audit' });
   res.status(201).json({ id, expires_at: plusHours(config.emergencyHours), emergencyContactAlerted: Boolean(p.emergency_phone) });
 });
 

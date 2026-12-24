@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Hospital, User, Patient, Laboratory, Encounter, Document, Consent, AuditLog, TestRequest, update } from '../db.js';
+import { Hospital, User, Patient, Laboratory, Encounter, Document, AuditLog, TestRequest, update } from '../db.js';
 import { authenticate, requireRole, HttpError } from '../auth.js';
 import { audit, verifyChain } from '../audit.js';
 import { notify } from '../events.js';
@@ -19,9 +19,8 @@ const startOfMonthsAgo = (n) => {
 };
 
 r.get('/dashboard', async (_req, res) => {
-  const now = new Date().toISOString();
   const start11 = startOfMonthsAgo(11);
-  const [hospitals, pendingHospitals, labs, pendingLabs, doctors, patients, encounters, documents, activeConsents, emergencyAccesses, auditEntries, regHospitals, regPatients, crossHospitalRaw, hospitalStatusRaw, recentEmergencyRaw] = await Promise.all([
+  const [hospitals, pendingHospitals, labs, pendingLabs, doctors, patients, encounters, documents, auditEntries, regHospitals, regPatients, crossHospitalRaw, hospitalStatusRaw] = await Promise.all([
     Hospital.countDocuments({ status: 'approved' }),
     Hospital.countDocuments({ status: 'pending' }),
     Laboratory.countDocuments({ status: { $in: ['active', 'approved'] } }),
@@ -30,8 +29,6 @@ r.get('/dashboard', async (_req, res) => {
     Patient.countDocuments(),
     Encounter.countDocuments(),
     Document.countDocuments(),
-    Consent.countDocuments({ status: 'approved', $or: [{ expires_at: null }, { expires_at: '' }, { expires_at: { $gt: now } }] }),
-    Consent.countDocuments({ emergency: true }),
     AuditLog.countDocuments(),
     Hospital.aggregate([
       { $match: { created_at: { $gte: start11 } } },
@@ -51,7 +48,6 @@ r.get('/dashboard', async (_req, res) => {
       { $match: { status: { $in: ['approved', 'suspended', 'rejected'] } } },
       { $group: { _id: '$status', value: { $sum: 1 } } },
     ]),
-    AuditLog.find({ action: 'EMERGENCY_ACCESS' }).sort({ id: -1 }).limit(5).lean(),
   ]);
 
   const base = new Date();
@@ -70,25 +66,15 @@ r.get('/dashboard', async (_req, res) => {
   const hospitalsList = await Hospital.find({ id: { $in: crossHospitalRaw.map((c) => c._id) } }).select('id name').lean();
   const hospitalMap = new Map(hospitalsList.map((h) => [h.id, h.name]));
 
-  const emergencyPatients = await Patient.find({ id: { $in: [...new Set(recentEmergencyRaw.map((a) => a.patient_id).filter(Boolean))] } }).lean();
-  const emergencyUsers = await loadUsers(emergencyPatients.map((p) => p.user_id));
-  const emergencyHospitals = await Hospital.find({ id: { $in: [...new Set(recentEmergencyRaw.map((a) => a.hospital_id).filter(Boolean))] } }).select('id name').lean();
-  const pMap = new Map(emergencyPatients.map((p) => [p.id, p]));
-  const hMap = new Map(emergencyHospitals.map((h) => [h.id, h.name]));
-
   res.json({
     stats: {
       hospitals, pendingHospitals, labs, pendingLabs, doctors, patients, encounters, documents,
-      activeConsents, emergencyAccesses, auditEntries,
+      auditEntries,
     },
     ai: llmEnabled() ? 'LLM-enhanced' : 'Local clinical engine',
     registrations: regMonths.map((m) => ({ month: m, hospitals: hRegMap.get(m) ?? 0, patients: pRegMap.get(m) ?? 0 })),
     crossHospital: crossHospitalRaw.map((x) => ({ name: hospitalMap.get(x._id) ?? 'Unknown', patients: x.patients, visits: x.visits })),
     hospitalStatus,
-    recentEmergency: recentEmergencyRaw.map((a) => {
-      const p = pMap.get(a.patient_id);
-      return { ts: a.ts, actor_name: a.actor_name, details: a.details, hospital: hMap.get(a.hospital_id) ?? null, patient: p ? emergencyUsers.get(p.user_id)?.name ?? null : null };
-    }),
   });
 });
 
@@ -197,7 +183,7 @@ r.patch('/users/:id', async (req, res) => {
 
 r.get('/audit', async (req, res) => {
   const q = z.object({ action: z.string().optional(), limit: z.coerce.number().int().min(1).max(2000).default(500) }).parse(req.query);
-  const filter = {};
+  const filter = { emergency: { $ne: true }, action: { $ne: 'EMERGENCY_ACCESS' } };
   if (q.action) filter.action = q.action;
   const rows = await AuditLog.find(filter).sort({ id: -1 }).limit(q.limit).lean();
   const [hospitals, patients] = await Promise.all([
