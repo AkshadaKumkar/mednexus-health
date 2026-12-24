@@ -102,6 +102,8 @@ export const Assignment = mongoose.model('Assignment', schema({
   hospital_id: { type: Number, index: true },
   assigned_by: Number,
   status: { type: String, default: 'active' },
+  completed_at: String,
+  completed_by: Number,
   created_at: { type: String, default: now },
   updated_at: String,
 }));
@@ -246,6 +248,9 @@ export const Appointment = mongoose.model('Appointment', schema({
   date: String, time: String,
   department: String, reason: String,
   status: { type: String, default: 'requested' },
+  completed_at: String,
+  completed_by: Number,
+  encounter_id: Number,
   created_at: { type: String, default: now },
 }));
 

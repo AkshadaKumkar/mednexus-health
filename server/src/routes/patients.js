@@ -4,7 +4,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import {
   Patient, User, Doctor, Condition, Allergy, Medication, Immunization, Procedure, Lab,
-  Encounter, Document, AuditLog, Hospital, Consent, TestRequest, Blob, insert, update,
+  Encounter, Document, AuditLog, Hospital, Consent, TestRequest, Blob, Appointment, Assignment, insert, update,
 } from '../db.js';
 import { authenticate, requireRole, assertClinicalAccess, getPatientOr404, activeConsent, HttpError } from '../auth.js';
 import { audit } from '../audit.js';
@@ -315,7 +315,38 @@ r.post('/:id/encounters', requireRole('doctor', 'hospital_admin'), async (req, r
   const [prev] = await Encounter.find({ patient_id: pid }).sort({ id: -1 }).limit(1).lean();
   const { prescriptions, labs, conditions, override, override_reason, ...enc } = data;
   const hash = sha256(JSON.stringify({ prev: prev?.hash || null, pid, doctor: doctorId ?? req.user.id, ...data }));
-  const eid = await insert(Encounter, { ...enc, vitals: enc.vitals || null, patient_id: pid, doctor_id: doctorId, hospital_id: hospitalId, hash });
+  const detail = { ...enc, vitals: enc.vitals || null, patient_id: pid, doctor_id: doctorId, hospital_id: hospitalId, hash };
+  const eid = await insert(Encounter, detail);
+
+  // A recorded visit closes the doctor's open appointment and active assignment for this patient.
+  let completedAppointment = null;
+  if (doctorId) {
+    const nowIso = new Date().toISOString();
+    const open = await Appointment.find({
+      patient_id: pid, doctor_id: doctorId, hospital_id: hospitalId,
+      status: { $in: ['confirmed', 'requested'] },
+    }).sort({ date: 1, time: 1, id: 1 }).lean();
+    if (open.length) {
+      const apt = open.find((a) => a.status === 'confirmed') || open[0];
+      await update(Appointment, apt.id, { status: 'completed', completed_at: nowIso, completed_by: req.user.id, encounter_id: eid });
+      await audit(req, 'APPOINTMENT_UPDATED', {
+        entity: 'appointment', entityId: apt.id, patientId: pid, hospitalId, emergency: access.mode === 'emergency',
+        details: { status: 'completed', auto: true, via: 'encounter', encounter_id: eid, date: apt.date, time: apt.time },
+      });
+      completedAppointment = { id: apt.id, date: apt.date, time: apt.time };
+    }
+    const closed = await Assignment.updateMany(
+      { patient_id: pid, doctor_id: doctorId, hospital_id: hospitalId, status: 'active' },
+      { $set: { status: 'completed', completed_at: nowIso, completed_by: req.user.id, updated_at: nowIso } },
+    );
+    if (closed.modifiedCount) {
+      await audit(req, 'PATIENT_VISIT_COMPLETED', {
+        entity: 'assignment', entityId: pid, patientId: pid, hospitalId,
+        details: { doctor_id: doctorId, encounter_id: eid, auto: true },
+      });
+    }
+  }
+
   const meta = { patient_id: pid, added_by: req.user.id, hospital_id: hospitalId, verified: true, encounter_id: eid };
   for (const m of prescriptions) await insert(Medication, { ...m, ...meta, start_date: m.start_date || enc.date });
   for (const l of labs) await insert(Lab, { ...l, ...meta, flag: labFlag(l), date: l.date || enc.date });
@@ -326,7 +357,7 @@ r.post('/:id/encounters', requireRole('doctor', 'hospital_admin'), async (req, r
     details: { type: enc.type, diagnosis: enc.diagnosis, prescriptions: prescriptions.length, labs: labs.length, recordHash: hash, override: override ? override_reason : undefined, alerts: alerts.length ? alerts : undefined },
   });
   await notifyPatient(pid, 'Visit recorded', `${clinicianLabel(req.user)} recorded your ${enc.type} visit${enc.diagnosis ? ` — ${enc.diagnosis}` : ''}.`, '/patient/records');
-  res.status(201).json({ id: eid, hash, alerts });
+  res.status(201).json({ id: eid, hash, alerts, appointment_completed: completedAppointment });
 });
 
 async function notifyPatient(pid, title, body, link = '/patient/records') {

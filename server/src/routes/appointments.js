@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Appointment, Hospital, Doctor, Patient, User, Consent, insert, update } from '../db.js';
+import { Appointment, Hospital, Doctor, Patient, User, Consent, Assignment, insert, update } from '../db.js';
 import { authenticate, activeConsent, HttpError } from '../auth.js';
 import { audit } from '../audit.js';
 import { notify } from '../events.js';
@@ -101,8 +101,25 @@ r.patch('/:id', async (req, res) => {
     if (!(await User.findOne({ id: doc.user_id, role: 'doctor', status: 'active' }).select('id').lean())) throw new HttpError(400, 'Selected doctor is not available at this hospital');
   }
   if (data.status === 'confirmed' && !doctorId) throw new HttpError(400, 'Assign a doctor before confirming');
-  await update(Appointment, a.id, data);
-  await audit(req, 'APPOINTMENT_UPDATED', { entity: 'appointment', entityId: a.id, patientId: a.patient_id, hospitalId: a.hospital_id, details: data });
+  const patch = { ...data };
+  if (data.status === 'completed') {
+    patch.completed_at = new Date().toISOString();
+    patch.completed_by = u.id;
+  }
+  await update(Appointment, a.id, patch);
+  await audit(req, 'APPOINTMENT_UPDATED', { entity: 'appointment', entityId: a.id, patientId: a.patient_id, hospitalId: a.hospital_id, details: patch });
+  if (data.status === 'completed' && doctorId) {
+    const closed = await Assignment.updateMany(
+      { patient_id: a.patient_id, doctor_id: doctorId, hospital_id: a.hospital_id, status: 'active' },
+      { $set: { status: 'completed', completed_at: patch.completed_at, completed_by: u.id, updated_at: patch.completed_at } },
+    );
+    if (closed.modifiedCount) {
+      await audit(req, 'PATIENT_VISIT_COMPLETED', {
+        entity: 'assignment', entityId: a.patient_id, patientId: a.patient_id, hospitalId: a.hospital_id,
+        details: { doctor_id: doctorId, appointment_id: a.id, auto: true },
+      });
+    }
+  }
 
   const patient = await Patient.findOne({ id: a.patient_id }).select('user_id').lean();
   const nextDate = data.date || a.date;

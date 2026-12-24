@@ -9,7 +9,7 @@ import {
   Condition, Allergy, Medication, Immunization, Procedure, Lab, Review, Notification, Blob,
   HOSPITAL_SERVICES, insert, update,
 } from '../db.js';
-import { authenticate, requireRole, HttpError, getPatientOr404, hospitalHasPatient } from '../auth.js';
+import { authenticate, requireRole, HttpError, getPatientOr404, hospitalHasPatient, activeConsent } from '../auth.js';
 import { audit } from '../audit.js';
 import { notify } from '../events.js';
 import { createPatient, createDoctor } from './auth.js';
@@ -80,81 +80,148 @@ r.get('/doctors', async (req, res) => {
   res.json(rows);
 });
 
-async function buildDoctorWorkspace(doctor, h) {
+// Patients of a doctor are pending while an active assignment or an open appointment exists,
+// and completed once a visit is recorded (which closes the open appointment/assignment).
+async function buildDoctorPatientBoard(doctor, h) {
   const du = await User.findOne({ id: doctor.user_id, role: 'doctor', hospital_id: h }).select('id name email phone status last_login created_at').lean();
   if (!du) return null;
-  const today = new Date().toISOString().slice(0, 10);
-  const now = new Date().toISOString();
-  const monthStart = `${monthKey()}-01`;
-  const start11 = startOfMonthsAgo(11);
   const hospital = await Hospital.findOne({ id: h }).select('id name city state type code').lean();
 
-  const [activePatients, pendingRequests, encountersThisMonth, todayAppointments, emergencyAccesses, assignedPatients, pendingTests] = await Promise.all([
-    Consent.distinct('patient_id', { doctor_id: doctor.id, status: 'approved', $or: [{ expires_at: null }, { expires_at: '' }, { expires_at: { $gt: now } }] }),
-    Consent.countDocuments({ doctor_id: doctor.id, status: 'pending' }),
-    Encounter.countDocuments({ doctor_id: doctor.id, date: { $gte: monthStart } }),
-    Appointment.countDocuments({ doctor_id: doctor.id, date: today, status: 'confirmed' }),
-    Consent.countDocuments({ doctor_id: doctor.id, emergency: true }),
-    Assignment.countDocuments({ doctor_id: doctor.id, status: 'active' }),
-    TestRequest.countDocuments({ doctor_id: doctor.id, status: { $in: ['pending', 'in_progress'] } }),
+  const [assignments, appointments, encounters] = await Promise.all([
+    Assignment.find({ doctor_id: doctor.id, hospital_id: h }).lean(),
+    Appointment.find({ doctor_id: doctor.id, hospital_id: h }).lean(),
+    Encounter.aggregate([
+      { $match: { doctor_id: doctor.id, hospital_id: h } },
+      { $sort: { date: 1, id: 1 } },
+      { $group: { _id: '$patient_id', visits: { $sum: 1 }, last_visit: { $max: '$date' }, last_diagnosis: { $last: '$diagnosis' } } },
+    ]),
   ]);
 
-  const apts = await Appointment.find({ doctor_id: doctor.id, status: 'confirmed', date: { $gte: today } }).sort({ date: 1, time: 1 }).limit(8).lean();
-  const aptPatients = await Patient.find({ id: { $in: [...new Set(apts.map((a) => a.patient_id))] } }).lean();
-  const aptUsers = await loadUsers(aptPatients.map((p) => p.user_id));
-  const pMap = new Map(aptPatients.map((p) => [p.id, p]));
+  const activeAssign = new Map();
+  const completedAssign = new Map();
+  for (const a of assignments) {
+    if (a.status === 'active') {
+      const prev = activeAssign.get(a.patient_id);
+      if (!prev || String(a.created_at || '') > String(prev.created_at || '')) activeAssign.set(a.patient_id, a);
+    } else if (a.status === 'completed') {
+      const at = (x) => String(x.completed_at || x.updated_at || x.created_at || '');
+      const prev = completedAssign.get(a.patient_id);
+      if (!prev || at(a) > at(prev)) completedAssign.set(a.patient_id, a);
+    }
+  }
 
-  const recent = await Encounter.find({ doctor_id: doctor.id, hospital_id: h }).sort({ date: -1, id: -1 }).limit(6).lean();
-  const recentPatients = await Patient.find({ id: { $in: [...new Set(recent.map((e) => e.patient_id))] } }).lean();
-  const recentUsers = await loadUsers(recentPatients.map((p) => p.user_id));
-  const rpMap = new Map(recentPatients.map((p) => [p.id, p]));
+  const openAppt = new Map();
+  const completedAppt = new Map();
+  for (const a of appointments) {
+    if (['confirmed', 'requested'].includes(a.status)) {
+      const rank = (x) => `${x.date || ''} ${x.time || ''}`;
+      const prev = openAppt.get(a.patient_id);
+      if (!prev || rank(a) < rank(prev) || (rank(a) === rank(prev) && a.id < prev.id)) openAppt.set(a.patient_id, a);
+    } else if (a.status === 'completed') {
+      const at = (x) => String(x.completed_at || `${x.date || ''} ${x.time || ''}`);
+      const prev = completedAppt.get(a.patient_id);
+      if (!prev || at(a) > at(prev)) completedAppt.set(a.patient_id, a);
+    }
+  }
+  const encMap = new Map(encounters.map((e) => [e._id, e]));
 
-  const activity = await Encounter.aggregate([
-    { $match: { doctor_id: doctor.id, date: { $gte: start11 } } },
-    { $group: { _id: { $substrBytes: ['$date', 0, 7] }, visits: { $sum: 1 } } },
-    { $sort: { _id: 1 } },
-  ]);
+  const pendingIds = new Set([...activeAssign.keys(), ...openAppt.keys()]);
+  const allIds = new Set([...pendingIds, ...completedAssign.keys(), ...completedAppt.keys(), ...encMap.keys()]);
+  const completedIds = [...allIds].filter((pid) => !pendingIds.has(pid) && (completedAssign.has(pid) || completedAppt.has(pid) || encMap.has(pid)));
+
+  const pids = [...new Set([...pendingIds, ...completedIds])];
+  const patients = pids.length ? await Patient.find({ id: { $in: pids } }).lean() : [];
+  const users = await loadUsers([...new Set(patients.map((p) => p.user_id))]);
+  const pMap = new Map(patients.map((p) => [p.id, p]));
+  const base = (pid) => {
+    const p = pMap.get(pid);
+    const u = p ? users.get(p.user_id) : null;
+    return {
+      patient_id: pid,
+      name: u?.name ?? 'Patient',
+      phone: u?.phone ?? null,
+      health_id: p?.health_id ?? null,
+      age: p?.dob ? ageOf(p.dob) : null,
+      gender: p?.gender ?? null,
+      blood_group: p?.blood_group ?? null,
+      photo: p?.photo ?? null,
+      incomplete: !!p?.incomplete,
+    };
+  };
+
+  const pendingPatients = [...pendingIds].map((pid) => {
+    const asg = activeAssign.get(pid);
+    const apt = openAppt.get(pid);
+    return {
+      ...base(pid),
+      assigned_at: asg?.created_at ?? null,
+      pending_since: asg?.created_at ?? apt?.created_at ?? null,
+      appointment: apt ? { id: apt.id, date: apt.date, time: apt.time, status: apt.status, reason: apt.reason ?? null, department: apt.department ?? null } : null,
+    };
+  }).sort((a, b) => String(b.pending_since || '').localeCompare(String(a.pending_since || '')));
+
+  const completedPatients = completedIds.map((pid) => {
+    const asg = completedAssign.get(pid);
+    const apt = completedAppt.get(pid);
+    const enc = encMap.get(pid);
+    const completedAt = [
+      asg?.completed_at,
+      apt?.completed_at || (apt ? `${apt.date || ''}T${apt.time || '00:00'}` : null),
+      enc?.last_visit,
+    ].filter(Boolean).sort().at(-1) ?? null;
+    return {
+      ...base(pid),
+      completed_at: completedAt,
+      last_visit: enc?.last_visit ?? apt?.date ?? null,
+      last_diagnosis: enc?.last_diagnosis ?? null,
+      visits: enc?.visits ?? 0,
+      appointment: apt ? { id: apt.id, date: apt.date, time: apt.time, reason: apt.reason ?? null } : null,
+    };
+  }).sort((a, b) => String(b.completed_at || '').localeCompare(String(a.completed_at || '')));
 
   return {
-    doctor: { ...doctor, name: du.name, email: du.email, phone: du.phone, status: du.status, last_login: du.last_login, user_created_at: du.created_at, hospital },
-    stats: {
-      activePatients: activePatients.length,
-      pendingRequests,
-      encountersThisMonth,
-      todayAppointments,
-      emergencyAccesses,
-      assignedPatients,
-      pendingTests,
+    doctor: {
+      ...doctor,
+      name: du.name, email: du.email, phone: du.phone, status: du.status, last_login: du.last_login,
+      duty_status: doctor.duty_status || 'available',
+      hospital,
     },
-    appointments: apts.map((a) => {
-      const p = pMap.get(a.patient_id);
-      return { ...a, patient_name: p ? aptUsers.get(p.user_id)?.name ?? null : null, health_id: p?.health_id ?? null };
-    }),
-    recentEncounters: recent.map((e) => {
-      const p = rpMap.get(e.patient_id);
-      return { id: e.id, date: e.date, type: e.type, diagnosis: e.diagnosis, patient_id: e.patient_id, patient_name: p ? recentUsers.get(p.user_id)?.name ?? null : null, health_id: p?.health_id ?? null };
-    }),
-    activity: activity.map((a) => ({ month: a._id, visits: a.visits })),
+    stats: {
+      totalPatients: pendingPatients.length + completedPatients.length,
+      pendingPatients: pendingPatients.length,
+      completedPatients: completedPatients.length,
+    },
+    pendingPatients,
+    completedPatients,
   };
 }
 
-// Hospital-admin view of a doctor's workspace (dashboard, appointments, recent consultations).
+// Hospital-admin view of a doctor's patient dashboard (counters, pending list, completed list).
 r.get('/doctors/:doctorId/dashboard', async (req, res) => {
   const h = req.user.hospital_id;
   const doctor = await Doctor.findOne({ id: Number(req.params.doctorId), hospital_id: h }).lean();
   if (!doctor) throw new HttpError(404, 'Doctor not found at this hospital');
-  const data = await buildDoctorWorkspace(doctor, h);
+  const data = await buildDoctorPatientBoard(doctor, h);
   if (!data) throw new HttpError(404, 'Doctor account not found');
   await audit(req, 'DOCTOR_WORKSPACE_VIEWED', { entity: 'doctor', entityId: doctor.id, details: { doctor: data.doctor.name }, hospitalId: h });
   res.json(data);
 });
 
-// All doctor workspaces at the hospital in one payload (no manual doctor selection).
+// Doctors list for the hospital's Doctor Dashboard, with pending/completed/total patient counts.
 r.get('/doctors-dashboard', async (req, res) => {
   const h = req.user.hospital_id;
   const doctors = await Doctor.find({ hospital_id: h }).lean();
-  const rows = (await Promise.all(doctors.map((d) => buildDoctorWorkspace(d, h)))).filter(Boolean);
-  rows.sort((a, b) => String(a.doctor.name || '').localeCompare(String(b.doctor.name || '')));
+  const rows = (await Promise.all(doctors.map(async (d) => {
+    const board = await buildDoctorPatientBoard(d, h);
+    if (!board) return null;
+    return {
+      ...board.doctor,
+      pendingPatients: board.stats.pendingPatients,
+      completedPatients: board.stats.completedPatients,
+      totalPatients: board.stats.totalPatients,
+    };
+  }))).filter(Boolean);
+  rows.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || String(a.name || '').localeCompare(String(b.name || '')));
   await audit(req, 'DOCTOR_WORKSPACES_VIEWED', { entity: 'hospital', entityId: h, details: { doctors: rows.length }, hospitalId: h });
   res.json(rows);
 });
@@ -458,6 +525,15 @@ r.post('/assign', async (req, res) => {
     body: `${p.name} (${p.health_id}) was assigned to you by the ${req.user.name} front desk. Request record consent if you need their history.`,
     link: '/doctor/patients',
   });
+  if (!(await activeConsent(pid, doctor_id)) && !(await Consent.findOne({ patient_id: pid, doctor_id, status: 'pending' }))) {
+    const cid = await insert(Consent, { patient_id: pid, doctor_id, hospital_id: h, purpose: `Front-desk assignment by ${req.user.name}`, requested_days: 30 });
+    await notify(p.user_id, {
+      type: 'consent', title: 'Access request from your hospital',
+      body: `Dr. ${docUser.name} at your hospital asked for access to record your visit.`,
+      link: '/patient/consents',
+    });
+    await audit(req, 'CONSENT_REQUESTED', { entity: 'consent', entityId: cid, patientId: pid, hospitalId: h, details: { via: 'assignment', doctor_id } });
+  }
   res.json({ ok: true, patient: { id: p.id, name: p.name, health_id: p.health_id }, doctor: { id: doctor.id, name: docUser.name, specialization: doctor.specialization }, already: !!existing });
 });
 

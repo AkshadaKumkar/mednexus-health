@@ -110,7 +110,7 @@ export function EncounterModal({ patientId, onClose, onSaved }) {
       };
       if (override) Object.assign(body, { override: true, override_reason: overrideReason });
       const r = await api.post(`/patients/${patientId}/encounters`, body);
-      toast.success(`Visit recorded · hash ${r.hash.slice(0, 10)}…`);
+      toast.success(r.appointment_completed ? 'Visit recorded · appointment marked completed' : `Visit recorded · hash ${r.hash.slice(0, 10)}…`);
       onSaved();
     } catch (e) {
       if (e.status === 409 && e.data?.alerts) setBlocking(e.data.alerts);
